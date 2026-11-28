@@ -26,7 +26,7 @@ const STCH2_MAGIC = "STCH2_RS";
 const HEX64 = /^[0-9a-f]{64}$/;
 const HEX_ANY = /^[0-9a-f]+$/;
 
-function toHex(u8) {
+export function toHex(u8) {
   let out = "";
   for (let i = 0; i < u8.length; i++) out += u8[i].toString(16).padStart(2, "0");
   return out;
@@ -61,7 +61,7 @@ async function sha256Bytes(bytes) {
   throw new Error("WebCrypto SubtleCrypto unavailable for Stitch Layer-5 verification");
 }
 
-async function sha256Hex(bytes) {
+export async function sha256Hex(bytes) {
   return toHex(await sha256Bytes(bytes));
 }
 
