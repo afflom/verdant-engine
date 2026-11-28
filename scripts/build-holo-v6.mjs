@@ -40,7 +40,17 @@ import { relexHere, reproveHere } from "../try/vendor/prism-code/src/journey/rep
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-function resolvePrismEnv(baseEnv = process.env) {
+// Kernel inputs read from Verdant's own hosted history (try/vendor/kernel-store/README.md), never from GitHub.
+const KERNEL_STORE = fileURLToPath(new URL("../try/vendor/kernel-store/", import.meta.url));
+const LEXLEAN_WASM_FILE = join(KERNEL_STORE, "lexlean-9ba600d.wasm.gz");
+
+function withKernelStore(env) {
+  if (env.PRISM_MODEL_KERNEL_DIR || env.PRISM_LEXLEAN_WASM || !existsSync(LEXLEAN_WASM_FILE)) return env;
+  return { ...env, PRISM_MODEL_KERNEL_DIR: KERNEL_STORE, PRISM_LEXLEAN_WASM: LEXLEAN_WASM_FILE, PRISM_LEXLEAN_FETCH: "0" };
+}
+
+function resolvePrismEnv(env = process.env) {
+  const baseEnv = withKernelStore(env);
   const home = baseEnv.HOME ?? "";
   if (
     (!home || !existsSync(join(home, ".prism", "kappa"))) &&
