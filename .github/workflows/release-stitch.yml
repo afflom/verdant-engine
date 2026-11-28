@@ -180,7 +180,7 @@ jobs:
             cp -R -- dist/crates/index "$release_index"
           fi
           mkdir -p "$mirror_tmp/v${VER}/shards"
-          cp dist/stitch-release/shards/*.stch "$mirror_tmp/v${VER}/shards/"
+          cp -r dist/stitch-release/shards/. "$mirror_tmp/v${VER}/shards/"
           cp dist/stitch-release/frame-pin.json "$mirror_tmp/v${VER}/frame-pin.json"
           git -C "$mirror_tmp" config user.name "verdant-release-bot"
           git -C "$mirror_tmp" config user.email "verdant-release-bot@users.noreply.github.com"

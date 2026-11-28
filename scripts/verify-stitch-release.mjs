@@ -147,7 +147,7 @@ let withheldHits = 0;
 const relayServer = createServer(async (req, res) => {
   const reqPath = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
   const cors = { "access-control-allow-origin": "*", "cache-control": "no-store" };
-  const match = reqPath.match(/^\/shards\/(shard-\d+\.stch)$/);
+  const match = reqPath.match(/^\/shards\/((?:[a-z]+\/)?shard-\d+\.stch)$/);
   if (!match) {
     res.writeHead(404, cors);
     res.end("Not found");
