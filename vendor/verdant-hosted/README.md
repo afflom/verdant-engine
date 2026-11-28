@@ -10,3 +10,5 @@ Cargo reads these crates from here instead of GitHub (`.cargo/config.toml` sourc
 Every source file here is byte-identical to the same path read from the capsule with `verdant vcs git-extract --commit <commit>`. Each `Cargo.toml` is `cargo vendor`'s normalized form, with the original kept as `Cargo.toml.orig`.
 
 To refresh after a pin change: update `Cargo.lock`, run `cargo vendor --locked <tmp>`, and copy these crates from it after checking them against the Verdant extract.
+
+The uor-matmul manifests name `readme = "../../README.md"`, their repository's root README. `vendor/README.md` is that file, read from the same capsule and commit (`--path README.md`), so `cargo package` finds it when the release republishes these crates. These crates stay out of the engine workspace (`workspace.exclude`), so `cargo package` reads each on its own.
