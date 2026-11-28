@@ -1073,6 +1073,7 @@ impl VerdantReleaseCapsule {
             capsule_byte_len: self.holo_bytes.len(),
             pointer,
             stitch_relays,
+            kernel: None,
             shard_files,
             #[cfg(not(target_arch = "wasm32"))]
             proof_holo_kappa,
@@ -1094,6 +1095,8 @@ impl VerdantReleaseCapsule {
             .verify_advance(persisted_epoch, expected_prev_kappa, trusted_quorum_secrets)?;
         let raw = ReedSolomonStitchCodec::recover_k_of_n(shards)?;
         let capsule = Self::verify_and_unpack(&raw)?;
+        crate::kernel::check_keyless_pin(pin, &capsule.capsule_sha256_hex)
+            .map_err(|e| StitchCustodyError::PayloadDigestMismatch { detail: e.refusal })?;
         if capsule.capsule_sha256_hex != pin.release_kappa_hex
             || capsule.capsule_sha256_hex != pin.pointer.target_kappa_hex
         {

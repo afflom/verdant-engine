@@ -7,8 +7,8 @@
   "liveMetrics": {
     "wasmCoreBytes": 153527,
     "wasmUorcBytes": 1714936,
-    "releaseCapsuleBytes": 818115,
-    "blankFrameBytes": 30015,
+    "releaseCapsuleBytes": 819160,
+    "blankFrameBytes": 30379,
     "maxHandwrittenRustFileLines": 1145,
     "maxJsFileLines": 850,
     "frontierLifted": 621,
@@ -22,8 +22,8 @@
       "vsmSystem": "VSM-S5",
       "viewpointId": "observer-executive",
       "ownedFileCount": 16,
-      "maxFileLines": 1144,
-      "heaviestFile": "crates/verdant-core/src/operator_release.rs",
+      "maxFileLines": 1140,
+      "heaviestFile": "crates/verdant-core/src/observer.rs",
       "healthScorePermille": 1000
     },
     {
@@ -49,7 +49,7 @@
       "vsmSystem": "VSM-S3",
       "viewpointId": "change-version-release",
       "ownedFileCount": 23,
-      "maxFileLines": 1126,
+      "maxFileLines": 1129,
       "heaviestFile": "crates/verdant-core/src/vcs.rs",
       "healthScorePermille": 1000
     },
@@ -67,7 +67,7 @@
       "vsmSystem": "VSM-S4",
       "viewpointId": "roadmap-kpi-strategy",
       "ownedFileCount": 7,
-      "maxFileLines": 971,
+      "maxFileLines": 977,
       "heaviestFile": "features/suites/engine.feature",
       "healthScorePermille": 1000
     },
@@ -205,14 +205,14 @@
       "citedAuthority": "AUTH-STITCH-SELF-HOSTING",
       "ratchetLayer": "surface-wasm",
       "priority": "medium",
-      "currentValue": "verdant-uorc.wasm 1714936 B · .holo 818115 B · Blank Frame 30015 B (705 B headroom)",
+      "currentValue": "verdant-uorc.wasm 1714936 B · .holo 819160 B · Blank Frame 30379 B (341 B headroom)",
       "targetValue": "verdant-uorc.wasm <= 1560576 B and gzipped .holo <= 1.0 MiB",
       "summary": "Keep browser verdant-uorc.wasm ultra-lean (< 1.5 MiB) and drive gzipped .holo release capsules below 1.0 MiB for instant Blank Frame cold boots.",
       "concreteActions": [
         "Keep uorc-ncm-decode native-only and audit gltf-json / serde_json monomorphizations inside verdant-uorc.wasm.",
         "Maintain Blank Frame strictly under 30720 B with DecompressionStream('gzip')."
       ],
-      "kappaHex": "198fd732336c0f06034bac2251a682418cd079655e243c79d156f6cd419030e5"
+      "kappaHex": "492e25e0a05490d13d269085bafdf74ec25574e6711ebba2ee42c2fde02dd19d"
     },
     {
       "proposalId": "refine-studio-js-modularity",
@@ -232,5 +232,5 @@
       "kappaHex": "384fe80a536a4597a9f1575c43a94d2961c164e7ee48474f71184debbb983ca0"
     }
   ],
-  "agendaKappaHex": "313a045dee6686f6efacb72f3423c75c201535f6a4bfcf05eb7d2d6d0ac6b4a4"
+  "agendaKappaHex": "9d3b1fc00aa78c12874ecf032c2e07c596ab8661a79844d77a5644510ed463d6"
 }

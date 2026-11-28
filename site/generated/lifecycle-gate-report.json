@@ -9,14 +9,14 @@
   "totalCount": 6,
   "passRatePermille": 1000,
   "liftedCoverage": {
-    "rustModules": 104,
+    "rustModules": 105,
     "verificationTestModules": 27,
     "lexleanModules": 72,
     "featureSuiteModules": 3,
     "modelGovernanceModules": 17,
     "automationScriptModules": 22,
     "viewpointModules": 9,
-    "totalLiftedModules": 254,
+    "totalLiftedModules": 255,
     "allCategoriesLifted": true
   },
   "checks": [
@@ -42,7 +42,7 @@
       "category": "in-process",
       "passed": true,
       "durationMs": 0,
-      "detail": "30015 B <= 30720 B"
+      "detail": "30379 B <= 30720 B"
     },
     {
       "checkId": "release-version-sync",
@@ -66,8 +66,8 @@
       "category": "in-process",
       "passed": true,
       "durationMs": 0,
-      "detail": "total=254 (rust=104, test=27, lex=72, feature=3, model=17, script=22, view=9)"
+      "detail": "total=255 (rust=105, test=27, lex=72, feature=3, model=17, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "af09b56767cfff7c144c865000e1a0c64f3974548b7d6a73d8301f5c195b6197"
+  "reportKappaHex": "925cd9cc549f1c4b058e9dfb7bbd2458c992c54c8b88590806fdd181a294611c"
 }

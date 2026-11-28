@@ -344,10 +344,6 @@ function buildMeshDialog() {
   row.append(btnSyncTabs);
 
   const wireRtcChannel = (ch) => {
-    if (ch.label === "verdant-kernel-v1") {
-      wireKernelChannel(ch);
-      return;
-    }
     rtcChannel = ch;
     ch.onopen = () => {
       log.textContent = `WebRTC DataChannel ("${ch.label}") OPEN — serverless Stitch snapshot sync active.`;
@@ -410,7 +406,6 @@ function buildMeshDialog() {
     rtcConn?.close();
     rtcConn = new RTCPeerConnection({ iceServers: [] });
     wireRtcChannel(rtcConn.createDataChannel("verdant-uorc-stitch"));
-    wireRtcChannel(rtcConn.createDataChannel("verdant-kernel-v1"));
     const offer = await rtcConn.createOffer();
     await rtcConn.setLocalDescription(offer);
     await waitIceComplete(rtcConn);
@@ -513,71 +508,6 @@ function buildMeshDialog() {
     }
   });
   swarmRow.append(btnSwarmJoin);
-
-  // VE-83: hold Verdant kernel shards in this browser (OPFS) and exchange them over the peer link.
-  let kernel = null;
-  const kernelCustody = async () => {
-    if (!kernel) {
-      const mod = await import("./stitch-kernel.mjs");
-      try { await navigator.storage?.persist?.(); } catch {}
-      // The person's consent is the origin's storage quota; without an estimate the ledger's own default applies.
-      const quota = (await navigator.storage?.estimate?.().catch(() => null))?.quota;
-      const budgetOverrides = quota > 0 ? { storageBytes: quota, transferBytes: quota } : {};
-      kernel = { mod, custody: mod.createKernelCustody({ budgetOverrides }) };
-      await kernel.custody.restore();
-    }
-    return kernel;
-  };
-  const wireKernelChannel = async (ch) => {
-    // Buffer from the first moment: the peer may speak while this browser is still restoring its shards.
-    ch.binaryType = "arraybuffer";
-    const early = [];
-    let link = null;
-    ch.addEventListener("message", ({ data }) => (link ? link.receive(data) : early.push(data)));
-    const { mod, custody } = await kernelCustody();
-    link = mod.attachKernelChannel(ch, custody, {
-      listen: false,
-      onEvent: (ev) => {
-        if (ev.kind === "peer-inventory") {
-          link.fillFromPeer().then(
-            (got) => { log.textContent = `Verdant kernel: fetched ${got.length} verified shard(s) from the peer.`; },
-            (err) => { log.textContent = `Verdant kernel peer fetch refused: ${String(err?.message || err)}`; },
-          );
-        } else if (ev.kind === "shard-served") {
-          log.textContent = `Verdant kernel: served shard ${ev.detail.index} (${ev.detail.bytes} B) to the peer.`;
-        }
-      },
-    });
-    for (const data of early.splice(0)) link.receive(data);
-    const greet = () => link.announce();
-    if (ch.readyState === "open") greet();
-    else ch.addEventListener("open", greet);
-  };
-  const kernelInput = document.createElement("input");
-  kernelInput.type = "file";
-  kernelInput.multiple = true;
-  kernelInput.accept = ".json,.stch";
-  kernelInput.hidden = true;
-  const btnKernel = document.createElement("button");
-  btnKernel.type = "button";
-  btnKernel.className = "ve-m-btn";
-  btnKernel.id = "stitch-kernel-import-btn";
-  btnKernel.textContent = "Hold Verdant kernel shards (pin.json + shard files)";
-  btnKernel.addEventListener("click", () => kernelInput.click());
-  kernelInput.addEventListener("change", async () => {
-    try {
-      const { custody } = await kernelCustody();
-      const { results, refused } = await custody.importFiles(kernelInput.files);
-      log.textContent = results
-        .map((r) => `${r.name}: holding shards ${r.held.join(", ")}; capsule ${r.capsule.checked ? "verified " + r.capsuleKappa.slice(0, 16) + "…" : "not rebuilt (" + r.capsule.reason + ")"}`)
-        .concat(refused.map((x) => `Refused ${x.file}: ${x.reason}`))
-        .join("\n");
-    } catch (err) {
-      log.textContent = `Refused kernel import: ${String(err?.message || err)}`;
-    }
-    kernelInput.value = "";
-  });
-  swarmRow.append(btnKernel, kernelInput);
 
   card.append(desc, canvas, row, sdpRow, swarmRow, log);
   body.append(card);

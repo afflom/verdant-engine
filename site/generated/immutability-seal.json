@@ -2,7 +2,7 @@
   "spec": "verdant/view-immutability-seal/1",
   "owningManager": "mgr-observer-executive",
   "managerKappaHex": "28737a197775fb8dec24f0af4df3bfd041964a4b82c96f8aa2bcecf9c236b58b",
-  "sealRootSha256Hex": "6faa9b30e92e06dfd64ec76e33c2e69be3ba360f3c2e70d76ac3bb1f349960a1",
+  "sealRootSha256Hex": "5607d29dfb4b57ac448621cd0c683de13b26dda67ed4cff0a73f771b30536770",
   "files": [
     {
       "path": "site/card.html",
@@ -185,7 +185,7 @@
         "AUTH-ISO-42010-VIEWPOINTS"
       ],
       "bytes": 48637,
-      "sha256Hex": "1e3fb1e9f137eaf0a8a2c35872785ffd333e48ee1bb2cc6749fcdbb71d8a621b",
+      "sha256Hex": "17d107f78952a72533c250df819dd131f2898d61b225ff91fc4a2448fd9071db",
       "lastDirectiveKappaHex": "4b805101c71cf49d0768a188c5b4e714848d55ef64320103e3cebe2cd38088c5"
     },
     {
@@ -197,8 +197,8 @@
         "AUTH-ISO-42010-VIEWPOINTS",
         "AUTH-SEMVER-CHANGE-KPI"
       ],
-      "bytes": 8497,
-      "sha256Hex": "913768670d850e4ec1f3538d2819e5a895c3d810bdb62b5a0810cfb430808142",
+      "bytes": 8489,
+      "sha256Hex": "edf088614890a05fd991b933b26fd66e024e3bcf14e91d09be459215c246b81f",
       "lastDirectiveKappaHex": "4b805101c71cf49d0768a188c5b4e714848d55ef64320103e3cebe2cd38088c5"
     },
     {
@@ -211,7 +211,7 @@
         "AUTH-SEMVER-CHANGE-KPI"
       ],
       "bytes": 2109,
-      "sha256Hex": "8f05bd5c49559ec4bcd568edf3795283a04bcd70b104abac4efcbbb19fde8a40",
+      "sha256Hex": "347e22a4c61b45d772b2ab21cebea1b6c0ade688d32c31d3d0888b64f4191f78",
       "lastDirectiveKappaHex": "4b805101c71cf49d0768a188c5b4e714848d55ef64320103e3cebe2cd38088c5"
     }
   ]

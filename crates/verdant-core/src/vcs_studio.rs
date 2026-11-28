@@ -32,6 +32,9 @@ pub struct FramePinManifest {
     pub pointer: StitchMonotonicPointer,
     /// Ordered list of Stitch HTTP/WebRTC shard relay base URLs.
     pub stitch_relays: Vec<String>,
+    /// The keyless kernel record that admits this release (`VE-85`); a keyless pointer needs it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kernel: Option<crate::kernel::KernelRecord>,
     /// Relative shard file names (`shard-0.stch.json`..`shard-7.stch.json`).
     pub shard_files: Vec<String>,
     /// Optional `blake3:<64-hex>` κ-label of the self-carrying Holo v6 proof capsule (`M29`, `VE-80`).

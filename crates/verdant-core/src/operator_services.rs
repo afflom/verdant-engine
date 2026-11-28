@@ -39,6 +39,43 @@ fn refused(detail: String) -> ObserverModelError {
 }
 
 impl VerdantOperatorChannel {
+    /// Shards a kernel capsule under a keyless pointer and attaches its kernel record (`VE-85`):
+    /// no key signs it; its own Observer's check of the immutability seal it was packed under is
+    /// the verification the record carries.
+    pub(super) fn shard_kernel(
+        capsule: &VerdantReleaseCapsule,
+        parent: Option<&str>,
+        genesis_kappa: Option<&str>,
+        seal_sha256: &str,
+        default_stitch_uri: &str,
+        relays: Vec<String>,
+    ) -> Result<(Vec<StitchRsShard>, FramePinManifest), ObserverModelError> {
+        let (k, n) = default_release_rs_geometry();
+        let (shards, mut pin) = capsule
+            .shard_for_stitch(
+                k,
+                n,
+                parent.unwrap_or("genesis"),
+                &[],
+                0,
+                default_stitch_uri,
+                relays,
+            )
+            .map_err(|e| refused(format!("4-of-8 Stitch sharding failed: {e}")))?;
+        let checks = vec![crate::kernel::KernelCheck {
+            name: "immutability-seal".to_string(),
+            kappa: seal_sha256.to_string(),
+            verdict: crate::kernel::KERNEL_VERDICT_PASSED.to_string(),
+        }];
+        pin.kernel = Some(crate::kernel::KernelRecord::self_verified(
+            &capsule.capsule_sha256_hex,
+            genesis_kappa,
+            parent,
+            checks,
+        ));
+        Ok((shards, pin))
+    }
+
     /// Moves each service part out of `files`, packs it as its own capsule, writes its shards to
     /// `shards/<part>/`, and records its pin in `files` at [`SERVICE_PINS_PATH`].
     pub(super) fn pack_service_prisms(

@@ -966,15 +966,8 @@ pub fn execute_gateway_op(
                     }
                 }
 
-                let mut trusted = BTreeMap::new();
-                trusted.insert(
-                    "prism:verdant-observer-executive".to_string(),
-                    b"verdant-observer-executive-quorum-key".to_vec(),
-                );
-                trusted.insert(
-                    "prism:verdant-release-bot".to_string(),
-                    b"verdant-release-bot-quorum-key".to_vec(),
-                );
+                // The kernel is keyless (VE-85): its pin carries a kernel record, not signatures.
+                let trusted = BTreeMap::new();
                 let recovered = crate::vcs::VerdantReleaseCapsule::recover_from_stitch(
                     &surviving,
                     &pin,

@@ -77,36 +77,19 @@ impl VerdantOperatorChannel {
             channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
             detail: format!("pack release capsule failed: {e}"),
         })?;
-        let (k, n) = default_release_rs_geometry();
-        let quorum = 1u32 + 1u32;
         let relays = if stitch_relays.is_empty() {
             vec!["./shards".to_string()]
         } else {
             stitch_relays
         };
-        let (shards, pin) = capsule
-            .shard_for_stitch(
-                k,
-                n,
-                "genesis",
-                &[
-                    (
-                        "prism:verdant-observer-executive",
-                        b"verdant-observer-executive-quorum-key",
-                    ),
-                    (
-                        "prism:verdant-release-bot",
-                        b"verdant-release-bot-quorum-key",
-                    ),
-                ],
-                quorum,
-                default_stitch_uri,
-                relays,
-            )
-            .map_err(|e| ObserverModelError::CommunicationEnvelopeRejected {
-                channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
-                detail: format!("4-of-8 Stitch sharding failed: {e}"),
-            })?;
+        let (shards, pin) = Self::shard_kernel(
+            &capsule,
+            None,
+            None,
+            &seal.seal_root_sha256_hex,
+            default_stitch_uri,
+            relays,
+        )?;
 
         std::fs::create_dir_all(&shards_dir).map_err(|e| {
             ObserverModelError::CommunicationEnvelopeRejected {
@@ -410,7 +393,7 @@ impl VerdantOperatorChannel {
 
         // 2. Deliberately read ONLY 4 surviving odd-indexed source shards (1, 3, 5, 7) out of 8!
         let src_shards_dir = source_lift_dir.join("source-shards");
-        let (k, n) = default_release_rs_geometry();
+        let (_, n) = default_release_rs_geometry();
         let stride = 1usize + 1usize;
         let mut surviving = Vec::new();
         for idx in 0..usize::from(n) {
@@ -527,32 +510,16 @@ impl VerdantOperatorChannel {
             channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
             detail: format!("pack v(N+1) .holo failed: {e}"),
         })?;
-        let quorum = 1u32 + 1u32;
-        let (shards, pin) = capsule
-            .shard_for_stitch(
-                k,
-                n,
-                prev_release_kappa,
-                &[
-                    (
-                        "prism:verdant-observer-executive",
-                        b"verdant-observer-executive-quorum-key",
-                    ),
-                    (
-                        "prism:verdant-release-bot",
-                        b"verdant-release-bot-quorum-key",
-                    ),
-                ],
-                quorum,
-                "stitch://verdant/studio",
-                vec![format!(
-                    "https://afflom.github.io/verdant-engine/stitch/v{next_ver_str}/shards"
-                )],
-            )
-            .map_err(|e| ObserverModelError::CommunicationEnvelopeRejected {
-                channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
-                detail: format!("shard v(N+1) .holo failed: {e}"),
-            })?;
+        let (shards, pin) = Self::shard_kernel(
+            &capsule,
+            Some(prev_release_kappa),
+            Some(prev_release_kappa),
+            &seal.seal_root_sha256_hex,
+            "stitch://verdant/studio",
+            vec![format!(
+                "https://afflom.github.io/verdant-engine/stitch/v{next_ver_str}/shards"
+            )],
+        )?;
 
         let shards_out = next_out_dir.join("shards");
         std::fs::create_dir_all(&shards_out).map_err(|e| {

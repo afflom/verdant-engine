@@ -2,30 +2,44 @@
   "spec": "verdant/frame-pin/1",
   "releaseVersion": "2.22.4",
   "releaseEpoch": 38,
-  "releaseKappaHex": "d6d2358a50b483a4ceeeb7d64a7db68005ca15ca123aca93fa6aaa909fe5c10d",
+  "releaseKappaHex": "132c7310f2d58aa51798a9cb51d4da736e55e9b7579c52f64a3923d90519ca0e",
   "prevKappaHex": "genesis",
-  "vcsCommitKappa": "fc9b038969b5c342838dfcef5370326d7b12134c4b60a9a489f605a36691e967",
-  "immutabilitySealSha256": "0a6abb764987289e321f9b63050f5e7097161bcd0fe11f093c595fe42bc74efb",
+  "vcsCommitKappa": "2a3b56d15ddf9ba1b6d701cd5d7160a95e29df4fecb93d5f01f36e2006aa7431",
+  "immutabilitySealSha256": "4c861726dc21763d953c27cac382c0b53083ecfda6b266adfb5f60adb72d848b",
   "defaultStitchUri": "stitch://verdant/studio",
   "dataShardsK": 4,
   "totalShardsN": 8,
-  "capsuleByteLen": 818115,
+  "capsuleByteLen": 819160,
   "pointer": {
     "stitchUri": "stitch://verdant/studio",
     "releaseEpoch": 38,
     "prevKappaHex": "genesis",
-    "targetKappaHex": "d6d2358a50b483a4ceeeb7d64a7db68005ca15ca123aca93fa6aaa909fe5c10d",
-    "minQuorum": 2,
-    "quorumSignatures": {
-      "prism:verdant-observer-executive": "ea90f91d513d7dae8a4b1c2b821c82ee31d4f3fc7cad0f27f62974391c5a0bb1",
-      "prism:verdant-release-bot": "27c6fccd298cec41389f0a1ecb701d0583af76fcc9e89cf245944e8989a1506c"
-    }
+    "targetKappaHex": "132c7310f2d58aa51798a9cb51d4da736e55e9b7579c52f64a3923d90519ca0e",
+    "minQuorum": 0,
+    "quorumSignatures": {}
   },
   "stitchRelays": [
     "https://afflom.github.io/verdant-engine/stitch/v2.22.4/shards",
     "https://cdn.jsdelivr.net/gh/afflom/verdant-engine@stitch-mirror/v2.22.4/shards",
     "https://raw.githubusercontent.com/afflom/verdant-engine/stitch-mirror/v2.22.4/shards"
   ],
+  "kernel": {
+    "kappa": "132c7310f2d58aa51798a9cb51d4da736e55e9b7579c52f64a3923d90519ca0e",
+    "genesisKappa": "132c7310f2d58aa51798a9cb51d4da736e55e9b7579c52f64a3923d90519ca0e",
+    "parent": null,
+    "verification": {
+      "verifier": "132c7310f2d58aa51798a9cb51d4da736e55e9b7579c52f64a3923d90519ca0e",
+      "verdict": "passed",
+      "checks": [
+        {
+          "name": "immutability-seal",
+          "kappa": "4c861726dc21763d953c27cac382c0b53083ecfda6b266adfb5f60adb72d848b",
+          "verdict": "passed"
+        }
+      ]
+    },
+    "maintainer": "observer"
+  },
   "shardFiles": [
     "shard-0.stch",
     "shard-1.stch",

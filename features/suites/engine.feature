@@ -934,6 +934,12 @@ Feature: engine
     When Verdant packs its release
     Then the kernel capsule holds no service part, carries a pin for each of the four service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
 
+  @VE-85 @build @rejects
+  Scenario: The kernel catalog admits only what the kernel's own Observer verified, with no key
+    Given a kernel catalog that is empty, or whose current kernel is kappa:k1
+    When a kernel record is offered for admission
+    Then the genesis verified by its own Observer and a successor of kappa:k1 that kappa:k1's Observer verified are admitted and move the kernel pointer, while a signed record, one whose checks failed, a broken lineage, a parent other than the current kernel, a verifier outside the kernel and a second genesis are each refused with Studio.Kernel's answer
+
   @VTK-65 @build
   Scenario: Verdant decodes affine and grouped signed activation blocks into strided binary32 lanes
     Given the original GGML affine and grouped eight-bit activation storage layouts

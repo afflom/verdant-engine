@@ -49,7 +49,8 @@ impl StitchMonotonicPointer {
         buf
     }
 
-    /// Signs a monotonic pointer update with one or more `Prism ID` quorum signers.
+    /// Signs a monotonic pointer update with one or more `Prism ID` quorum signers. With no signers
+    /// and no quorum it is a keyless pointer, which a [`crate::kernel::KernelRecord`] admits instead.
     pub fn sign_quorum(
         stitch_uri: &str,
         release_epoch: u64,
@@ -58,7 +59,10 @@ impl StitchMonotonicPointer {
         min_quorum: u32,
         signers: &[(&str, &[u8])],
     ) -> Result<Self, StitchCustodyError> {
-        if !stitch_uri.starts_with("stitch://") || release_epoch == 0 || min_quorum == 0 {
+        if !stitch_uri.starts_with("stitch://")
+            || release_epoch == 0
+            || (min_quorum == 0) != signers.is_empty()
+        {
             return Err(StitchCustodyError::InvalidJournalSignature {
                 detail: "invalid stitch:// URI, epoch, or quorum".to_string(),
             });

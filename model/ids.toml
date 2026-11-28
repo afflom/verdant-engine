@@ -994,6 +994,14 @@ suite = "engine"
 statement = "The release capsule every subscriber hosts is the kernel Prism alone: the Observer, its organs, Stitch and the frame. Studio, catalogs, demo and docs are each packed and sharded as their own Prism under shards/<part>/, the kernel capsule carries each one's pin at generated/service-pins.json, and the frame rebuilds a requested service from its shards only when it matches the pin the kernel carries, refusing a corrupted service shard"
 
 [[id]]
+id = "VE-85"
+level = "build"
+suite = "engine"
+failure = "KernelAdmissionError"
+negative = "VE-85"
+statement = "The kernel is keyless: a release pin carries no signature and no quorum but a kernel record (its kappa, genesis kappa, W3C PROV-O parent, the Observer's verification naming its verifier and each check, and maintainer observer), and the global kernel catalog admits a record only when it carries no signature and its checks passed, as the genesis when no kernel exists and its own Observer verified it, and otherwise only when its lineage reaches the genesis, its parent is the current kernel and the current kernel's Observer verified it, answering as Verdant Studio's Studio.Kernel (VS-279..VS-286, REQ-KERNEL-MAINTAINER)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

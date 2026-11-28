@@ -61,3 +61,94 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
 
     let _ = std::fs::remove_dir_all(&rel);
 }
+
+/// `VE-85`: the kernel is keyless. The answers are Verdant Studio's `Studio.Kernel` vectors
+/// (VS-279..VS-286, REQ-KERNEL-MAINTAINER), replayed against the engine's own catalog.
+#[test]
+fn keyless_kernel_admission_answers_as_studio_kernel_ve_85() {
+    use verdant_core::kernel::{KernelCatalog, KernelCheck, KernelRecord, KernelVerification};
+
+    let record = |kappa: &str, genesis: &str, parent: Option<&str>, verifier: &str| KernelRecord {
+        kappa: kappa.to_string(),
+        genesis_kappa: genesis.to_string(),
+        parent: parent.map(str::to_string),
+        verification: KernelVerification {
+            verifier: verifier.to_string(),
+            verdict: "passed".to_string(),
+            checks: vec![KernelCheck {
+                name: "release-verify".to_string(),
+                kappa: kappa.to_string(),
+                verdict: "passed".to_string(),
+            }],
+        },
+        maintainer: "observer".to_string(),
+        signature: None,
+    };
+    let at = |lineage: &[&str]| KernelCatalog {
+        lineage: lineage.iter().map(|s| s.to_string()).collect(),
+    };
+    let answer = |mut catalog: KernelCatalog, r: KernelRecord| match catalog.admit(&r) {
+        Ok(a) => a,
+        Err(e) => e.to_string(),
+    };
+
+    // VS-279: a successor the current kernel's Observer verified.
+    let mut one = at(&["kappa:k1"]);
+    assert_eq!(
+        one.admit(&record("kappa:k2", "kappa:k1", Some("kappa:k1"), "kappa:k1")).unwrap(),
+        "admitted: kernel kappa:k2 follows kappa:k1, verified by the Observer of kappa:k1 with no key, so the global catalog's kernel pointer moves to kappa:k2 (REQ-KERNEL-MAINTAINER)"
+    );
+    assert_eq!(one.head(), Some("kappa:k2"));
+    // VS-280: the genesis, verified by its own Observer.
+    let mut empty = KernelCatalog::default();
+    assert_eq!(
+        empty.admit(&record("kappa:k1", "kappa:k1", None, "kappa:k1")).unwrap(),
+        "admitted: kernel kappa:k1 is the kernel's genesis, its Prism ID the kappa of its genesis record, verified by its own Observer with no key (REQ-KERNEL-MAINTAINER)"
+    );
+    assert_eq!(empty.genesis(), Some("kappa:k1"));
+    // VS-281: a signed kernel.
+    let mut signed = record("kappa:k2", "kappa:k1", Some("kappa:k1"), "kappa:k1");
+    signed.signature = Some("prism:alex".to_string());
+    assert_eq!(
+        answer(at(&["kappa:k1"]), signed),
+        "refused: kernel kappa:k2 carries a key signature, but the kernel is keyless: no key can sign for it, and only the Observer's own verification admits it (REQ-KERNEL-MAINTAINER)"
+    );
+    // VS-282: checks that did not pass, whether the verdict or any one check says so.
+    let mut failed = record("kappa:k2", "kappa:k1", Some("kappa:k1"), "kappa:k1");
+    failed.verification.checks[0].verdict = "failed".to_string();
+    assert_eq!(
+        answer(at(&["kappa:k1"]), failed),
+        "refused: the Observer's checks did not pass on kernel kappa:k2, so it is not admitted"
+    );
+    // VS-283: a lineage that does not reach the genesis.
+    assert_eq!(
+        answer(at(&["kappa:k1"]), record("kappa:k2", "kappa:g0", Some("kappa:k1"), "kappa:k1")),
+        "refused: the lineage of kernel kappa:k2 does not reach the kernel's genesis (W3C PROV-O wasDerivedFrom)"
+    );
+    // VS-284: derived from a kernel other than the current one, so the kernel never forks.
+    assert_eq!(
+        answer(
+            at(&["kappa:k0", "kappa:k1"]),
+            record("kappa:k2", "kappa:k0", Some("kappa:k0"), "kappa:k1")
+        ),
+        "refused: kernel kappa:k2 derives from kappa:k0, not from the current kernel kappa:k1"
+    );
+    // VS-285: verified outside the kernel.
+    assert_eq!(
+        answer(at(&["kappa:k1"]), record("kappa:k2", "kappa:k1", Some("kappa:k1"), "kappa:x9")),
+        "refused: kernel kappa:k2 was verified by kappa:x9, not by the Observer of the current kernel kappa:k1, and no verifier outside the kernel admits a kernel"
+    );
+    // VS-286: a second genesis.
+    assert_eq!(
+        answer(at(&["kappa:k1"]), record("kappa:k9", "kappa:k9", None, "kappa:k9")),
+        "refused: kernel kappa:k9 names no parent, but the kernel's genesis is already made and the current kernel is kappa:k1"
+    );
+    // A genesis verified by anything but its own Observer.
+    assert_eq!(
+        answer(
+            KernelCatalog::default(),
+            record("kappa:k1", "kappa:k1", None, "kappa:x9")
+        ),
+        "refused: the genesis kernel kappa:k1 was verified by kappa:x9, not by its own Observer"
+    );
+}

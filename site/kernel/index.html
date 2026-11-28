@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdant kernel</title>
+<link rel="stylesheet" href="../prism-page.css">
+</head>
+<body>
+<h1>Verdant kernel</h1>
+<p>This browser holds the Verdant kernel: each shard is kept only if it matches its pin, and is shared with the peers you connect.</p>
+<h2>Hold shards</h2>
+<input id="files" type="file" multiple accept=".json,.stch" aria-label="pin.json and its shard files">
+<h2>Held here</h2>
+<ul id="held"></ul>
+<h2>Peer</h2>
+<p>One browser creates an invite; the other pastes it and sends back its answer.</p>
+<button id="invite">Create invite</button>
+<textarea id="mine" readonly aria-label="Your invite or answer"></textarea>
+<textarea id="theirs" aria-label="Peer's invite or answer"></textarea>
+<button id="connect">Connect</button>
+<p id="log" role="status"></p>
+<script type="module" src="./kernel-page.mjs"></script>
+</body>
+</html>

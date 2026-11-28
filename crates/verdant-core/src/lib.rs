@@ -55,6 +55,7 @@ pub mod geometry;
 pub mod gltf_io;
 pub mod governance;
 pub mod hd_world;
+pub mod kernel;
 pub mod math;
 pub mod narrative;
 pub mod navmesh;
