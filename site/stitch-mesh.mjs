@@ -520,15 +520,23 @@ function buildMeshDialog() {
     if (!kernel) {
       const mod = await import("./stitch-kernel.mjs");
       try { await navigator.storage?.persist?.(); } catch {}
-      const quota = (await navigator.storage?.estimate?.().catch(() => null))?.quota ?? 0;
-      kernel = { mod, custody: mod.createKernelCustody({ budgetOverrides: { storageBytes: quota, transferBytes: quota } }) };
+      // The person's consent is the origin's storage quota; without an estimate the ledger's own default applies.
+      const quota = (await navigator.storage?.estimate?.().catch(() => null))?.quota;
+      const budgetOverrides = quota > 0 ? { storageBytes: quota, transferBytes: quota } : {};
+      kernel = { mod, custody: mod.createKernelCustody({ budgetOverrides }) };
       await kernel.custody.restore();
     }
     return kernel;
   };
   const wireKernelChannel = async (ch) => {
+    // Buffer from the first moment: the peer may speak while this browser is still restoring its shards.
+    ch.binaryType = "arraybuffer";
+    const early = [];
+    let link = null;
+    ch.addEventListener("message", ({ data }) => (link ? link.receive(data) : early.push(data)));
     const { mod, custody } = await kernelCustody();
-    const link = mod.attachKernelChannel(ch, custody, {
+    link = mod.attachKernelChannel(ch, custody, {
+      listen: false,
       onEvent: (ev) => {
         if (ev.kind === "peer-inventory") {
           link.fillFromPeer().then(
@@ -540,6 +548,7 @@ function buildMeshDialog() {
         }
       },
     });
+    for (const data of early.splice(0)) link.receive(data);
     const greet = () => link.announce();
     if (ch.readyState === "open") greet();
     else ch.addEventListener("open", greet);

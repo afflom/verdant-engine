@@ -12,6 +12,9 @@ import { verifyStch2Shard, createResourceAdmissionLedger } from "./stitch-swarm.
 export const KERNEL_PIN_SPEC = "verdant/git-history-pin/1";
 export const KERNEL_CHANNEL_LABEL = "verdant-kernel-v1";
 export const KERNEL_CHUNK_BYTES = 16 * 1024;
+const KERNEL_SEND_HIGH_BYTES = 1024 * 1024;
+const KERNEL_SEND_LOW_BYTES = 256 * 1024;
+const KERNEL_IDLE_MS = 60 * 1000;
 const OPFS_ROOT = "verdant-kernel-v1";
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -23,7 +26,7 @@ function toHex(u8) {
   return out;
 }
 
-/** Parses and checks a `verdant/git-history-pin/1` document. */
+// A `verdant/git-history-pin/1` document, checked.
 export function parseKernelPin(text) {
   const pin = typeof text === "string" ? JSON.parse(text) : text;
   if (pin?.spec !== KERNEL_PIN_SPEC) throw new Error(`Not a ${KERNEL_PIN_SPEC} document`);
@@ -32,26 +35,28 @@ export function parseKernelPin(text) {
   const k = Number(pin.dataShardsK);
   const n = Number(pin.totalShardsN);
   if (!Number.isInteger(k) || !Number.isInteger(n) || k < 1 || n < k) throw new Error(`Invalid pin geometry k=${k} n=${n}`);
-  if (!Number.isInteger(pin.capsuleByteLen) || pin.capsuleByteLen < 1) throw new Error("Invalid pin capsuleByteLen");
+  if (!Number.isInteger(pin.capsuleByteLen) || pin.capsuleByteLen < 1 || pin.capsuleByteLen >= 2 ** 32) {
+    throw new Error("Invalid pin capsuleByteLen (STCH2 holds lengths below 2^32)");
+  }
   return { ...pin, capsuleKappa: kappa, dataShardsK: k, totalShardsN: n };
 }
 
-/** Checks one shard against its pin: STCH2 header, payload SHA-256, capsule kappa, geometry and length. */
+// One shard against its pin: STCH2 header, payload SHA-256, capsule kappa, geometry and exact length.
 export async function verifyKernelShard(pin, rawBytes) {
   const shard = await verifyStch2Shard(rawBytes, pin.capsuleKappa);
   if (shard.k !== pin.dataShardsK || shard.n !== pin.totalShardsN) {
     throw new Error(`Shard ${shard.index} geometry ${shard.k}-of-${shard.n} differs from the pin`);
   }
-  if (shard.originalByteLen !== pin.capsuleByteLen % 2 ** 32) {
+  if (shard.rawBytes.byteLength !== kernelShardByteLen(pin)) {
+    throw new Error(`Shard ${shard.index} is ${shard.rawBytes.byteLength} bytes, the pin's shards are ${kernelShardByteLen(pin)}`);
+  }
+  if (shard.originalByteLen !== pin.capsuleByteLen) {
     throw new Error(`Shard ${shard.index} capsule length differs from the pin`);
   }
   return shard;
 }
 
-/**
- * Rebuilds the capsule from data shards 0..k-1 (the code is systematic) and checks its SHA-256 against the pin.
- * This is the end-to-end proof that the held shards are the pinned history, not only well-formed shards.
- */
+// Rebuilds the capsule from data shards 0..k-1 (the code is systematic) and checks its pinned SHA-256.
 export async function verifyCapsuleFromDataShards(pin, shardsByIndex) {
   const parts = [];
   for (let i = 0; i < pin.dataShardsK; i++) {
@@ -73,7 +78,7 @@ export async function verifyCapsuleFromDataShards(pin, shardsByIndex) {
   return { checked: true, capsuleKappa: digest };
 }
 
-/** OPFS-backed store: `<root>/<capsuleKappa>/pin.json` and `shard-<i>.stch`. An in-memory map stands in without OPFS. */
+// OPFS store: <root>/<capsuleKappa>/pin.json and shard-<i>.stch; an in-memory map stands in without OPFS.
 export function createKernelStore({ storage = globalThis.navigator?.storage } = {}) {
   const memory = new Map();
   async function dirFor(kappa, create) {
@@ -103,7 +108,6 @@ export function createKernelStore({ storage = globalThis.navigator?.storage } = 
       return null;
     }
   }
-  /** Every kept capsule: its kappa and the file names under it. */
   async function list() {
     if (!storage?.getDirectory) {
       const out = new Map();
@@ -127,10 +131,7 @@ export function createKernelStore({ storage = globalThis.navigator?.storage } = 
   return { write, read, list };
 }
 
-/**
- * Kernel custody for one browser: imports dropped files, keeps what verifies, and answers peers.
- * `budgetOverrides` is the storage and transfer the person consented to (`StitchBudgetLedger` owner pool).
- */
+// One browser's custody: imports dropped files, keeps what verifies, reloads it when reopened, answers peers.
 export function createKernelCustody({ store = createKernelStore(), budgetOverrides = {}, onEvent = null } = {}) {
   const pins = new Map();
   const held = new Map();
@@ -161,7 +162,6 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
     return { capsuleKappa: kappa, index: shard.index };
   }
 
-  /** Imports dropped files: every `*.json` pin first, then every `*.stch` shard. Returns per-repository results. */
   async function importFiles(files) {
     const list = [...files];
     for (const f of list.filter((f) => f.name.endsWith(".json"))) await addPin(await f.text());
@@ -182,7 +182,6 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
     return { results, refused };
   }
 
-  /** Reloads what this origin kept, checking every shard again, so a reopened browser keeps seeding. */
   async function restore() {
     for (const { kappa, names } of await store.list()) {
       const pinBytes = await store.read(kappa, "pin.json");
@@ -222,82 +221,117 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
   return { addPin, addShard, importFiles, restore, inventory, shardBytes, pinOf, budget };
 }
 
-/**
- * The kernel protocol on one RTCDataChannel. Control messages are JSON strings; shard bytes follow as
- * binary messages of at most 16 KiB. Messages: `have` (inventory), `want` {capsuleKappa, index},
- * `shard` {capsuleKappa, index, bytes} followed by the chunks, `refuse` {capsuleKappa, index, reason}.
- * A received shard is kept only when it verifies against a pin this browser holds.
- */
-export function attachKernelChannel(channel, custody, { peerPrismId = "", onEvent = null } = {}) {
+// Every STCH2 shard of a pin is the 80-byte header plus ceil(capsuleByteLen / k).
+export function kernelShardByteLen(pin) {
+  return 80 + Math.ceil(pin.capsuleByteLen / pin.dataShardsK);
+}
+
+// The kernel protocol on one RTCDataChannel: JSON `have` / `want` / `shard` / `refuse`, then shard bytes in
+// <= 16 KiB binary messages. Sends wait on `bufferedamountlow`; a received shard must be the one asked for.
+export function attachKernelChannel(channel, custody, { peerPrismId = "", onEvent = null, idleMs = KERNEL_IDLE_MS, listen = true } = {}) {
   channel.binaryType = "arraybuffer";
+  channel.bufferedAmountLowThreshold = KERNEL_SEND_LOW_BYTES;
   const emit = (kind, detail) => {
     try { onEvent?.({ kind, detail, ts: Date.now() }); } catch {}
   };
   const waiting = new Map();
   let incoming = null;
   let remoteInventory = [];
+  let sending = Promise.resolve();
 
   const sendJson = (obj) => channel.send(JSON.stringify(obj));
+  const drained = () =>
+    (channel.bufferedAmount ?? 0) <= KERNEL_SEND_HIGH_BYTES
+      ? Promise.resolve()
+      : new Promise((resolve) => channel.addEventListener("bufferedamountlow", resolve, { once: true }));
 
-  function serve(kappa, index) {
-    const raw = custody.shardBytes(kappa, index);
-    if (!raw) {
-      sendJson({ t: "refuse", capsuleKappa: kappa, index, reason: "not held" });
-      return;
+  async function serve(kappa, index) {
+    try {
+      const raw = custody.shardBytes(kappa, index);
+      if (!raw) throw new Error("not held");
+      custody.budget.reserve({ requests: 1, transferBytes: raw.byteLength, computeSteps: 1 });
+      sendJson({ t: "shard", capsuleKappa: kappa, index, bytes: raw.byteLength });
+      for (let at = 0; at < raw.byteLength; at += KERNEL_CHUNK_BYTES) {
+        await drained();
+        channel.send(raw.subarray(at, Math.min(at + KERNEL_CHUNK_BYTES, raw.byteLength)));
+      }
+      emit("shard-served", { peerPrismId, capsuleKappa: kappa, index, bytes: raw.byteLength });
+    } catch (err) {
+      try { sendJson({ t: "refuse", capsuleKappa: kappa, index, reason: String(err?.message || err) }); } catch {}
     }
-    custody.budget.reserve({ requests: 1, transferBytes: raw.byteLength, computeSteps: 1 });
-    sendJson({ t: "shard", capsuleKappa: kappa, index, bytes: raw.byteLength });
-    for (let at = 0; at < raw.byteLength; at += KERNEL_CHUNK_BYTES) {
-      channel.send(raw.subarray(at, Math.min(at + KERNEL_CHUNK_BYTES, raw.byteLength)));
-    }
-    emit("shard-served", { peerPrismId, capsuleKappa: kappa, index, bytes: raw.byteLength });
+  }
+
+  function settle(key, err, value) {
+    const w = waiting.get(key);
+    if (!w) return;
+    waiting.delete(key);
+    clearTimeout(w.timer);
+    if (err) w.reject(err);
+    else w.resolve(value);
+  }
+
+  function touch(key) {
+    const w = waiting.get(key);
+    if (!w) return;
+    clearTimeout(w.timer);
+    w.timer = setTimeout(() => {
+      if (incoming && `${incoming.capsuleKappa}/${incoming.index}` === key) incoming = null;
+      settle(key, new Error(`Peer sent nothing for ${idleMs} ms`));
+    }, idleMs);
   }
 
   async function finishIncoming() {
     const done = incoming;
     incoming = null;
     const key = `${done.capsuleKappa}/${done.index}`;
-    const w = waiting.get(key);
-    waiting.delete(key);
     try {
-      const got = await custody.addShard(done.buf);
-      w?.resolve(got);
+      if (toHex(done.buf.subarray(16, 48)) !== done.capsuleKappa || done.buf[10] !== done.index) {
+        throw new Error(`Peer sent a different shard than ${key}`);
+      }
+      settle(key, null, await custody.addShard(done.buf));
     } catch (err) {
-      w?.reject(err);
+      settle(key, err);
     }
   }
 
-  channel.addEventListener("message", ({ data }) => {
+  function receive(data) {
     if (typeof data === "string") {
       let msg;
       try { msg = JSON.parse(data); } catch { return; }
+      const key = `${msg.capsuleKappa}/${msg.index}`;
       if (msg.t === "have" && Array.isArray(msg.inventory)) {
         remoteInventory = msg.inventory;
         emit("peer-inventory", { peerPrismId, inventory: remoteInventory });
       } else if (msg.t === "want" && HEX64.test(String(msg.capsuleKappa)) && Number.isInteger(msg.index)) {
-        serve(msg.capsuleKappa, msg.index);
-      } else if (msg.t === "shard" && waiting.has(`${msg.capsuleKappa}/${msg.index}`) && Number.isInteger(msg.bytes) && msg.bytes > 80) {
+        sending = sending.then(() => serve(msg.capsuleKappa, msg.index));
+      } else if (msg.t === "shard" && waiting.has(key) && !incoming) {
+        const pin = custody.pinOf(msg.capsuleKappa);
+        if (msg.bytes !== kernelShardByteLen(pin)) {
+          settle(key, new Error(`Peer announced ${msg.bytes} bytes, the pin's shards are ${kernelShardByteLen(pin)}`));
+          return;
+        }
         incoming = { capsuleKappa: msg.capsuleKappa, index: msg.index, buf: new Uint8Array(msg.bytes), at: 0 };
+        touch(key);
       } else if (msg.t === "refuse") {
-        const key = `${msg.capsuleKappa}/${msg.index}`;
-        waiting.get(key)?.reject(new Error(`Peer refused shard ${msg.index}: ${msg.reason}`));
-        waiting.delete(key);
+        settle(key, new Error(`Peer refused shard ${msg.index}: ${msg.reason}`));
       }
       return;
     }
     if (!incoming) return;
+    const key = `${incoming.capsuleKappa}/${incoming.index}`;
     const chunk = new Uint8Array(data);
     if (incoming.at + chunk.byteLength > incoming.buf.byteLength) {
-      const key = `${incoming.capsuleKappa}/${incoming.index}`;
-      waiting.get(key)?.reject(new Error("Peer sent more bytes than it announced"));
-      waiting.delete(key);
       incoming = null;
+      settle(key, new Error("Peer sent more bytes than it announced"));
       return;
     }
     incoming.buf.set(chunk, incoming.at);
     incoming.at += chunk.byteLength;
+    touch(key);
     if (incoming.at === incoming.buf.byteLength) finishIncoming();
-  });
+  }
+
+  if (listen) channel.addEventListener("message", ({ data }) => receive(data));
 
   function announce() {
     sendJson({ t: "have", inventory: custody.inventory() });
@@ -305,29 +339,30 @@ export function attachKernelChannel(channel, custody, { peerPrismId = "", onEven
 
   function want(capsuleKappa, index) {
     if (!custody.pinOf(capsuleKappa)) return Promise.reject(new Error(`No pin held for capsule ${capsuleKappa}`));
+    const key = `${capsuleKappa}/${index}`;
+    if (waiting.has(key)) return Promise.reject(new Error(`Already waiting for ${key}`));
     return new Promise((resolve, reject) => {
-      waiting.set(`${capsuleKappa}/${index}`, { resolve, reject });
+      waiting.set(key, { resolve, reject, timer: null });
+      touch(key);
       sendJson({ t: "want", capsuleKappa, index });
     });
   }
 
-  /** Fetches, one at a time, every shard the peer has for a held pin that this browser lacks, up to k per capsule. */
+  // Fetches the data shards 0..k-1 this browser lacks (they are what rebuild the capsule here).
   async function fillFromPeer() {
     const got = [];
     for (const entry of remoteInventory) {
       const pin = custody.pinOf(entry.capsuleKappa);
-      if (!pin) continue;
+      if (!pin || !Array.isArray(entry.held)) continue;
+      const theirs = new Set(entry.held);
       const mine = new Set(custody.inventory().find((e) => e.capsuleKappa === pin.capsuleKappa)?.held ?? []);
-      for (const index of entry.held) {
-        if (mine.size >= pin.dataShardsK) break;
-        if (mine.has(index)) continue;
+      for (let index = 0; index < pin.dataShardsK; index++) {
+        if (mine.has(index) || !theirs.has(index)) continue;
         got.push(await want(pin.capsuleKappa, index));
-        mine.add(index);
       }
     }
     return got;
   }
 
-  return { announce, want, fillFromPeer, remoteInventory: () => remoteInventory };
+  return { announce, want, fillFromPeer, receive, remoteInventory: () => remoteInventory };
 }
-

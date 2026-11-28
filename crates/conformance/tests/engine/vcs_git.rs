@@ -188,7 +188,7 @@ fn browser_holds_kernel_shards_and_exchanges_them_with_a_peer_ve_83() {
 
     let o = Command::new("node")
         .current_dir(super::repo_root())
-        .arg("scripts/check-stitch-kernel.mjs")
+        .arg("crates/conformance/tests/engine/check-stitch-kernel.mjs")
         .arg(&hosted)
         .output()
         .expect("run check-stitch-kernel.mjs");

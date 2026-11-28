@@ -36,6 +36,9 @@ const EMBEDDED_KHRONOS_JSON: &str =
 const EMBEDDED_ISO_DMN_JSON: &str =
     include_str!("../../../catalogs/language/iso24617-dmn-dialogue.json");
 const EMBEDDED_DOMAIN_PACKS_JSON: &str = include_str!("../../../catalogs/domains/world-packs.json");
+/// `AUTH-GIT-OBJECT-FORMAT` catalog bytes, embedded on every target so the locked registry verifies everywhere.
+pub(crate) const EMBEDDED_GIT_OBJECT_FORMAT_JSON: &str =
+    include_str!("../../../catalogs/git/git-object-format.json");
 
 /// File-backed external authority record extracted from `model/authorities.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

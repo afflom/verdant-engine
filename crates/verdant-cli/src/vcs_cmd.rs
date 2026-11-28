@@ -134,9 +134,19 @@ fn recover(
     let dir = std::path::PathBuf::from(shard_dir);
     let mut shards = Vec::new();
     for f in &pin.shard_files {
+        // A pin names files in the shard directory only; a stale or foreign shard is skipped.
+        if f.contains(['/', '\\']) || f.starts_with('.') {
+            continue;
+        }
         if let Ok(bytes) = std::fs::read(dir.join(f)) {
             if let Ok(s) = verdant_core::network::StitchRsShard::from_binary_stch2(&bytes) {
-                shards.push(s);
+                if pin.admits(&s)
+                    && !shards
+                        .iter()
+                        .any(|h: &verdant_core::network::StitchRsShard| h.index == s.index)
+                {
+                    shards.push(s);
+                }
             }
         }
         if shards.len() == usize::from(pin.data_shards_k) {

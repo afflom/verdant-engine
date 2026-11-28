@@ -28,8 +28,7 @@ use crate::digest::sha256_hex;
 use crate::error::StitchCustodyError;
 
 /// `AUTH-GIT-OBJECT-FORMAT` catalog bytes, locked by `model/authorities.toml`.
-pub const LOCKED_GIT_OBJECT_FORMAT_JSON: &str =
-    include_str!("../../../catalogs/git/git-object-format.json");
+pub const LOCKED_GIT_OBJECT_FORMAT_JSON: &str = crate::standards::EMBEDDED_GIT_OBJECT_FORMAT_JSON;
 
 /// The four Git object types (gitformat-loose(5)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -111,6 +110,12 @@ const FOUR: usize = TWO * TWO;
 const EIGHT: usize = FOUR + FOUR;
 const SEVEN: usize = FOUR + TWO + 1;
 const SEVEN_BITS: u8 = (1u8 << SEVEN) - 1;
+const USIZE_BITS: usize = usize::BITS as usize;
+/// The most shards `ReedSolomonStitchCodec` encodes (n at most 64), and so the most data shards at n = 2k.
+const MAX_SHARDS: usize = 1 << (TWO * (TWO + 1));
+const MAX_DATA_SHARDS: usize = MAX_SHARDS / TWO;
+/// The STCH2 header every shard file carries ahead of its payload (magic, geometry, length, two SHA-256 roots).
+const STCH2_HEADER_BYTES: usize = EIGHT * (EIGHT + TWO);
 const MORE: u8 = 1u8 << SEVEN;
 
 fn id_len() -> usize {
@@ -179,6 +184,19 @@ pub fn parse_tree(payload: &[u8]) -> Result<Vec<(String, Vec<u8>, String)>, Stit
     Ok(out)
 }
 
+/// Whether a tree entry name is safe to write under an extraction directory on every platform:
+/// Git's own verify_path rules (no separator, no `.`/`..`, no `.git` in any case or with trailing
+/// dots and spaces, no NTFS short name `git~1`), plus no backslash, colon or NUL.
+fn safe_entry_name(name: &str) -> bool {
+    let folded = name.trim_end_matches(['.', ' ']).to_lowercase();
+    !(name.is_empty()
+        || name.contains(['/', '\\', ':', '\0'])
+        || name == "."
+        || name == ".."
+        || folded == ".git"
+        || folded == "git~1")
+}
+
 /// The `tree` and `parent` ids a commit names, or the `object` id a tag names, in order.
 fn header_links(kind: GitObjectKind, payload: &[u8]) -> Vec<String> {
     let end = payload
@@ -200,8 +218,15 @@ fn header_links(kind: GitObjectKind, payload: &[u8]) -> Vec<String> {
 /// Inflates one zlib stream starting at `at`; returns the bytes and where the stream ended.
 fn inflate_at(pack: &[u8], at: usize, size: usize) -> Result<(Vec<u8>, usize), StitchCustodyError> {
     let mut z = flate2::bufread::ZlibDecoder::new(pack.get(at..).ok_or_else(truncated)?);
-    let mut out = Vec::with_capacity(size);
-    z.read_to_end(&mut out)
+    // Never trust the declared size for allocation, and never inflate past it (a zlib bomb stops here).
+    let mut out = Vec::with_capacity(size.min(pack.len()));
+    (&mut z)
+        .take(
+            u64::try_from(size)
+                .map_err(|_| truncated())?
+                .saturating_add(1),
+        )
+        .read_to_end(&mut out)
         .map_err(|e| refuse(format!("pack entry at {at} does not inflate: {e}")))?;
     if out.len() != size {
         return Err(refuse(format!(
@@ -222,6 +247,9 @@ fn delta_varint(d: &[u8], i: &mut usize) -> Result<usize, StitchCustodyError> {
             .get(*i)
             .ok_or_else(|| refuse("delta header is truncated".to_string()))?;
         *i += 1;
+        if shift >= USIZE_BITS {
+            return Err(refuse("delta size does not fit in memory".to_string()));
+        }
         v |= usize::from(b & SEVEN_BITS) << shift;
         shift += SEVEN;
         if b & MORE == 0 {
@@ -242,7 +270,7 @@ fn apply_delta(base: &[u8], delta: &[u8]) -> Result<Vec<u8>, StitchCustodyError>
             base.len()
         )));
     }
-    let mut out = Vec::with_capacity(dst);
+    let mut out = Vec::with_capacity(dst.min(base.len().saturating_add(delta.len())));
     while i < delta.len() {
         let op = delta[i];
         i += 1;
@@ -329,6 +357,11 @@ fn entry_head(pack: &[u8], at: usize) -> Result<EntryHead, StitchCustodyError> {
     while b & MORE != 0 {
         b = *pack.get(i).ok_or_else(truncated)?;
         i += 1;
+        if shift >= USIZE_BITS {
+            return Err(refuse(format!(
+                "pack entry at {at} declares an impossible size"
+            )));
+        }
         size |= usize::from(b & SEVEN_BITS) << shift;
         shift += SEVEN;
     }
@@ -341,7 +374,16 @@ fn entry_head(pack: &[u8], at: usize) -> Result<EntryHead, StitchCustodyError> {
             while c & MORE != 0 {
                 c = *pack.get(i).ok_or_else(truncated)?;
                 i += 1;
-                back = ((back + 1) << SEVEN) | usize::from(c & SEVEN_BITS);
+                back = back
+                    .checked_add(1)
+                    .and_then(|b| b.checked_mul(usize::from(MORE)))
+                    .ok_or_else(|| {
+                        refuse(format!("delta at {at} has an impossible base offset"))
+                    })?
+                    | usize::from(c & SEVEN_BITS);
+            }
+            if back == 0 {
+                return Err(refuse(format!("delta at {at} names itself as its base")));
             }
             base_offset = Some(
                 at.checked_sub(back)
@@ -414,7 +456,7 @@ impl VerdantGitHistory {
             return Err(refuse("pack trailer does not match its SHA-1".to_string()));
         }
         let count = be_u32(p, EIGHT)? as usize;
-        let mut heads = Vec::with_capacity(count);
+        let mut heads = Vec::with_capacity(count.min(p.len() / TWO));
         let mut at = FOUR * (TWO + 1);
         for _ in 0..count {
             let eh = entry_head(p, at)?;
@@ -493,7 +535,12 @@ impl VerdantGitHistory {
             if uses.get(&offset).copied().unwrap_or(0) > 0 {
                 cache.insert(offset, (kind, Rc::new(payload)));
             }
-            entries.insert(id, PackEntry { offset, end, kind });
+            if entries
+                .insert(id.clone(), PackEntry { offset, end, kind })
+                .is_some()
+            {
+                return Err(refuse(format!("pack holds object {id} twice")));
+            }
         }
         report.objects = entries.len();
         Ok((entries, links, report))
@@ -602,13 +649,17 @@ impl VerdantGitHistory {
         let prefix = prefix.trim_matches('/');
         let mut written = 0usize;
         let mut stack = vec![(tree, String::new())];
+        let mut seen = std::collections::HashSet::new();
         while let Some((tid, path)) = stack.pop() {
             let (_, t) = self.object_from(&entries, &tid)?;
             for (mode, name, id) in parse_tree(&t)? {
                 let name = String::from_utf8(name)
                     .map_err(|_| refuse("tree entry name is not UTF-8".to_string()))?;
-                if name.contains('/') || name == ".." || name == "." || name == ".git" {
+                if !safe_entry_name(&name) {
                     return Err(refuse(format!("unsafe tree entry name `{name}`")));
+                }
+                if !seen.insert((path.clone(), name.clone())) {
+                    return Err(refuse(format!("tree {tid} names `{name}` twice")));
                 }
                 let full = if path.is_empty() {
                     name
@@ -628,6 +679,35 @@ impl VerdantGitHistory {
                     let io = |e: std::io::Error| refuse(format!("write {}: {e}", dest.display()));
                     if let Some(parent) = dest.parent() {
                         std::fs::create_dir_all(parent).map_err(io)?;
+                    }
+                    // Never write through a link a previous entry made (a case-folding file system can
+                    // map two tree names to one path).
+                    let mut up = dest.parent();
+                    while let Some(dir) = up.filter(|d| d.starts_with(out) && *d != out) {
+                        if std::fs::symlink_metadata(dir)
+                            .map_err(io)?
+                            .file_type()
+                            .is_symlink()
+                        {
+                            return Err(refuse(format!(
+                                "{} would be written through a link",
+                                dest.display()
+                            )));
+                        }
+                        up = dir.parent();
+                    }
+                    if mode == "120000" {
+                        // A symbolic link's blob is its target (gitformat-loose(5)); it is never followed here.
+                        #[cfg(unix)]
+                        {
+                            use std::os::unix::ffi::OsStrExt;
+                            std::os::unix::fs::symlink(std::ffi::OsStr::from_bytes(&bytes), &dest)
+                                .map_err(io)?;
+                        }
+                        #[cfg(not(unix))]
+                        std::fs::write(&dest, &bytes).map_err(io)?;
+                        written += 1;
+                        continue;
                     }
                     std::fs::write(&dest, &bytes).map_err(io)?;
                     #[cfg(unix)]
@@ -812,6 +892,14 @@ pub struct GitHostingPin {
 }
 
 impl GitHostingPin {
+    /// Whether `shard` belongs to this pin: same capsule SHA-256, length and k-of-n geometry.
+    pub fn admits(&self, shard: &crate::network::StitchRsShard) -> bool {
+        hex(&shard.manifest_root) == self.capsule_kappa
+            && shard.original_byte_len == self.capsule_byte_len
+            && shard.data_shards_k == self.data_shards_k
+            && shard.total_shards_n == self.total_shards_n
+    }
+
     /// Pretty JSON form of the pin.
     pub fn to_json(&self) -> Result<String, StitchCustodyError> {
         serde_json::to_string_pretty(self).map_err(|e| refuse(format!("serialize pin: {e}")))
@@ -834,6 +922,12 @@ impl VerdantGitHistory {
     ) -> Result<(Vec<crate::network::StitchRsShard>, GitHostingPin), StitchCustodyError> {
         let closure = self.verify()?;
         let capsule = self.encode_capsule()?;
+        if u32::try_from(capsule.len()).is_err() {
+            return Err(refuse(format!(
+                "a {}-byte capsule does not fit STCH2's 32-bit length",
+                capsule.len()
+            )));
+        }
         let shards = crate::network::ReedSolomonStitchCodec::shard_k_of_n(
             &capsule,
             data_shards_k,
@@ -858,8 +952,9 @@ impl VerdantGitHistory {
         Ok((shards, pin))
     }
 
-    /// Hosts the history with the fewest data shards (at least 4) that keep every shard at or
-    /// below `max_shard_bytes`, and twice as many shards in total, so any half of them recover it.
+    /// Hosts the history with the fewest data shards (at least 4, at most 32) that keep every
+    /// shard at or below `max_shard_bytes`, and twice as many shards in total, so any half of
+    /// them recover it. A history too large for 32 shards of that size gets larger shards.
     pub fn host_bounded(
         &self,
         repository: &str,
@@ -867,7 +962,10 @@ impl VerdantGitHistory {
         stitch_relays: Vec<String>,
     ) -> Result<(Vec<crate::network::StitchRsShard>, GitHostingPin), StitchCustodyError> {
         let capsule_len = self.encode_capsule()?.len();
-        let k = capsule_len.div_ceil(max_shard_bytes.max(1)).max(FOUR);
+        // At most 32 data shards (n = 2k <= 64, the codec's limit); past that, shards grow instead.
+        let k = capsule_len
+            .div_ceil(max_shard_bytes.saturating_sub(STCH2_HEADER_BYTES).max(1))
+            .clamp(FOUR, MAX_DATA_SHARDS);
         let n = k * TWO;
         let k8 = u8::try_from(k).map_err(|_| {
             refuse(format!(
@@ -907,184 +1005,5 @@ impl VerdantGitHistory {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::process::Command;
-
-    #[test]
-    fn empty_blob_and_tree_ids_match_git() {
-        assert_eq!(
-            git_object_id(GitObjectKind::Blob, b""),
-            "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
-        );
-        assert_eq!(
-            git_object_id(GitObjectKind::Tree, b""),
-            "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-        );
-    }
-
-    fn git(dir: &std::path::Path, args: &[&str]) -> Vec<u8> {
-        let o = Command::new("git")
-            .current_dir(dir)
-            .args(args)
-            .output()
-            .expect("git");
-        assert!(
-            o.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&o.stderr)
-        );
-        o.stdout
-    }
-
-    /// A repository with a merge, a tag and deltas, packed by Git itself.
-    fn sample() -> (tempdir::Dir, VerdantGitHistory) {
-        let d = tempdir::Dir::new();
-        let p = d.path();
-        git(p, &["init", "-q", "-b", "main"]);
-        git(p, &["config", "user.email", "t@example.org"]);
-        git(p, &["config", "user.name", "T"]);
-        let big: String = (0..400).map(|i| format!("line {i}\n")).collect();
-        std::fs::write(p.join("a.txt"), &big).unwrap();
-        git(p, &["add", "."]);
-        git(p, &["commit", "-qm", "one"]);
-        git(p, &["checkout", "-qb", "side"]);
-        std::fs::write(p.join("a.txt"), format!("{big}side\n")).unwrap();
-        git(p, &["commit", "-qam", "side"]);
-        git(p, &["checkout", "-q", "main"]);
-        std::fs::write(p.join("b.txt"), "b\n").unwrap();
-        git(p, &["add", "."]);
-        git(p, &["commit", "-qm", "two"]);
-        git(p, &["merge", "-q", "--no-edit", "side"]);
-        git(p, &["tag", "-am", "v1", "v1"]);
-        let refs = String::from_utf8(git(
-            p,
-            &[
-                "for-each-ref",
-                "--format=%(objectname) %(refname)",
-                "refs/heads",
-                "refs/tags",
-            ],
-        ))
-        .unwrap();
-        let list = git(p, &["rev-list", "--objects", "--all"]);
-        let ids: String = String::from_utf8(list)
-            .unwrap()
-            .lines()
-            .map(|l| format!("{}\n", l.split(' ').next().unwrap()))
-            .collect();
-        let mut child = Command::new("git")
-            .current_dir(p)
-            .args(["pack-objects", "--stdout", "--delta-base-offset", "-q"])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        use std::io::Write;
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(ids.as_bytes())
-            .unwrap();
-        let pack = child.wait_with_output().unwrap().stdout;
-        let (h, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").unwrap();
-        (d, h)
-    }
-
-    mod tempdir {
-        pub struct Dir(std::path::PathBuf);
-        impl Dir {
-            pub fn new() -> Self {
-                use std::sync::atomic::{AtomicUsize, Ordering};
-                static N: AtomicUsize = AtomicUsize::new(0);
-                let p = std::env::temp_dir().join(format!(
-                    "vgit-{}-{}",
-                    std::process::id(),
-                    N.fetch_add(1, Ordering::SeqCst)
-                ));
-                std::fs::create_dir_all(&p).unwrap();
-                Self(p)
-            }
-            pub fn path(&self) -> &std::path::Path {
-                &self.0
-            }
-        }
-        impl Drop for Dir {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_dir_all(&self.0);
-            }
-        }
-    }
-
-    #[test]
-    fn merges_keep_every_parent() {
-        let (_d, h) = sample();
-        let r = h.verify().unwrap();
-        assert_eq!((r.commits, r.merge_commits, r.refs), (4, 1, 3));
-        assert_eq!(
-            h.commit_parents(&h.refs["refs/heads/main"]).unwrap().len(),
-            2
-        );
-    }
-
-    #[test]
-    fn export_is_a_valid_repository_with_the_same_ids() {
-        let (src, h) = sample();
-        let out = tempdir::Dir::new();
-        h.write_bare_repository(out.path()).unwrap();
-        git(out.path(), &["fsck", "--full", "--strict"]);
-        let a = git(
-            src.path(),
-            &[
-                "for-each-ref",
-                "--format=%(objectname) %(refname)",
-                "refs/heads",
-                "refs/tags",
-            ],
-        );
-        let b = git(
-            out.path(),
-            &["for-each-ref", "--format=%(objectname) %(refname)"],
-        );
-        assert_eq!(a, b);
-        assert_eq!(
-            git(src.path(), &["rev-list", "--all"]),
-            git(out.path(), &["rev-list", "--all"])
-        );
-    }
-
-    #[test]
-    fn sparse_extract_reads_one_directory() {
-        let (_d, h) = sample();
-        let out = tempdir::Dir::new();
-        let n = h
-            .extract(&h.refs["refs/heads/main"], "b.txt", out.path())
-            .unwrap();
-        assert_eq!(n, 1);
-        assert_eq!(std::fs::read(out.path().join("b.txt")).unwrap(), b"b\n");
-    }
-
-    #[test]
-    fn tampered_pack_and_missing_ref_are_refused() {
-        let (_d, h) = sample();
-        let mut bad = h.clone();
-        let mid = bad.pack.len() / 2;
-        bad.pack[mid] ^= 1;
-        assert!(bad.verify().is_err());
-        let mut gone = h.clone();
-        gone.refs.insert("refs/heads/ghost".into(), "1".repeat(40));
-        assert!(gone.verify().is_err());
-    }
-
-    #[test]
-    fn hosted_history_recovers_from_any_four_of_eight() {
-        let (_d, h) = sample();
-        let (shards, pin) = h.host("t/t", 4, 8, vec![]).unwrap();
-        let back = VerdantGitHistory::recover(&shards[4..], &pin).unwrap();
-        assert_eq!(back, h);
-        let mut wrong = pin.clone();
-        wrong.capsule_kappa = "0".repeat(64);
-        assert!(VerdantGitHistory::recover(&shards[..4], &wrong).is_err());
-    }
-}
+#[path = "../tests/unit/vcs_git.rs"]
+mod tests;

@@ -342,12 +342,11 @@ impl CatalogBundleRegistry {
                 "catalogs/governance/change-roadmap-kpi.json",
                 crate::governance::LOCKED_CHANGE_ROADMAP_KPI_JSON.as_bytes(),
             );
-            #[cfg(feature = "capsule-gzip")]
-            raw_files.insert(
-                "catalogs/git/git-object-format.json",
-                crate::vcs_git::LOCKED_GIT_OBJECT_FORMAT_JSON.as_bytes(),
-            );
         }
+        raw_files.insert(
+            "catalogs/git/git-object-format.json",
+            EMBEDDED_GIT_OBJECT_FORMAT_JSON.as_bytes(),
+        );
         Self::from_locked_bytes(EMBEDDED_AUTHORITIES_TOML, &raw_files)
     }
 
