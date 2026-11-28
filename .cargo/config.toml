@@ -1,2 +1,17 @@
 [alias]
 xtask = "run --package xtask --"
+
+# UOR-Foundation crates are read from their Verdant-hosted histories, not from
+# GitHub (vendor/verdant-hosted/README.md). Cargo.lock keeps naming the same commits.
+[source."git+https://github.com/UOR-Foundation/uor-matmul?branch=main"]
+git = "https://github.com/UOR-Foundation/uor-matmul"
+branch = "main"
+replace-with = "verdant-hosted"
+
+[source."git+https://github.com/UOR-Foundation/compression?branch=main"]
+git = "https://github.com/UOR-Foundation/compression"
+branch = "main"
+replace-with = "verdant-hosted"
+
+[source.verdant-hosted]
+directory = "vendor/verdant-hosted"
