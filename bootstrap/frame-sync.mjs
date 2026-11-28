@@ -10,8 +10,9 @@
 //                                                  whose bytes differ from that lock, write them, record the pin.
 //                                                  The files a frame has are the target's: its frame-sync.mjs,
 //                                                  matched to its lock, names them, so a newer frame may add one
-//   node bootstrap/frame-sync.mjs --lock           UOR-Foundation/template only (by GITHUB_REPOSITORY or the
-//                                                  origin remote): rewrite frame.lock from the files on disk
+//   node bootstrap/frame-sync.mjs --lock           a frame source only (UOR-Foundation/template or the Verdant
+//                                                  engine, by GITHUB_REPOSITORY or the origin remote): rewrite
+//                                                  frame.lock from the files on disk
 //
 // In the template, frame.lock has no source: the template is the source.
 // In an app, it names the template commit the frame came from. A repository
@@ -26,6 +27,11 @@ import { dirname, join } from "node:path";
 const root = new URL("../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const lockPath = join(root, "frame.lock");
 const TEMPLATE = "UOR-Foundation/template";
+// The frame's sources: the template, and the Verdant engine, which carries the
+// frame's source (frame/) and publishes the frame beside its own page since the
+// template's site stopped serving it. The engine is named here by the mirror
+// its checkout reports (stitch://verdant/engine mirrors to it).
+const SOURCES = [TEMPLATE, "afflom/verdant-engine"];
 const SPEC = "prism/frame-lock/1";
 // Where --pin reads the template. PRISM_TEMPLATE_RAW names another host that
 // serves the same tree, for a test or a mirror; every file is still matched
@@ -176,12 +182,12 @@ function repository() {
 }
 
 async function relock() {
-  // Only the template writes the lock. An app takes its page from the template
+  // Only a frame source writes the lock. An app takes its page from the template
   // with --pin and never blesses its own copy, including an app just created
   // from the template, whose lock has no source yet.
   const here = repository();
-  if (here?.toLowerCase() !== TEMPLATE.toLowerCase()) {
-    throw new Error(`--lock runs only in ${TEMPLATE}; this is ${here ?? "a repository that cannot be identified"}: take the page with --pin <template commit>`);
+  if (!SOURCES.some((source) => source.toLowerCase() === here?.toLowerCase())) {
+    throw new Error(`--lock runs only in ${SOURCES.join(" or ")}; this is ${here ?? "a repository that cannot be identified"}: take the page with --pin <template commit>`);
   }
   const current = await read("frame.lock");
   if (current && JSON.parse(new TextDecoder().decode(current)).source) {

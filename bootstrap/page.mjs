@@ -102,8 +102,12 @@ const prismRegistry = new URL(`https://${DEFAULT_REGISTRY}/`);
 // The canonical frame: the template's Pages site publishes it on every push
 // to main, and this page loads the current one at run time (site/app.mjs), so
 // a frame change reaches this app without rebuilding it. app.json may name
-// another frame host, for a test or a mirror.
-const frameHost = new URL(meta.frame ?? "https://uor-foundation.github.io/template/frame/");
+// another frame host, for a test or a mirror, or a path beside this page
+// ("./prism-frame/"), for a frame the site publishes itself: that one is read
+// from the site at build and resolved against the page's own address at run
+// time, so no other host serves it.
+const frameBeside = typeof meta.frame === "string" && !/^[a-z][a-z0-9+.-]*:/i.test(meta.frame);
+const frameHost = new URL(meta.frame ?? "https://uor-foundation.github.io/template/frame/", live);
 const shareUrl = live.href;
 
 // The one speculation rule: the frame marks the pages a visitor is about to
@@ -126,9 +130,12 @@ const frameConnect = frameHost.origin !== live.origin ? `<link rel="preconnect" 
 // arrives, which keeps the first load inside the Lighthouse budget.
 async function frameAllowed() {
   try {
-    const pointer = await (await fetch(new URL("current.json", frameHost), { cache: "no-store" })).json();
+    const get = async (path) => frameBeside
+      ? readFile(join(site, meta.frame, path))
+      : Buffer.from(await (await fetch(new URL(path, frameHost), { cache: "no-store" })).arrayBuffer());
+    const pointer = JSON.parse((await get("current.json")).toString("utf8"));
     if (!/^[0-9a-f]{64}$/.test(pointer.sha256 ?? "")) throw new Error("the frame pointer names no sha256");
-    const bytes = Buffer.from(await (await fetch(new URL(pointer.module, frameHost))).arrayBuffer());
+    const bytes = await get(pointer.module);
     if (hex(bytes) !== pointer.sha256) throw new Error(`the frame is ${hex(bytes)}, its pointer says ${pointer.sha256}`);
     const frame = await import(`data:text/javascript;base64,${bytes.toString("base64")}`);
     const origin = (value) => (/^https:\/\/[a-z0-9.-]+$/.test(value ?? "") ? value : "");
@@ -455,7 +462,7 @@ const fill = {
   IMPORTMAP: importmap,
   SPECULATION_RULES: speculationRules,
   FRAME_CONNECT: frameConnect,
-  APP_DATA: JSON.stringify({ answers: meta.answers, frame: frameHost.href, card: cardModule, inputLabel: meta.inputLabel ?? "" }).replace(/</g, "\\u003c"),
+  APP_DATA: JSON.stringify({ answers: meta.answers, frame: frameBeside ? meta.frame : frameHost.href, card: cardModule, inputLabel: meta.inputLabel ?? "" }).replace(/</g, "\\u003c"),
   CSP_SCRIPT_HASHES: [theme, importmap, speculationRules, ...(cardBlock ? [SLOT_SCRIPT] : [])].map(sha).join(" "),
   CSP_STYLE_HASHES: sha(css),
 };

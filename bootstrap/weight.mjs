@@ -43,7 +43,7 @@ export function frameOwned(lock) {
 export function weigh(requests, { site, owned, frameHost }) {
   const sum = { frame: 0, app: 0, requests: 0, lines: [] };
   const base = new URL(site);
-  const host = new URL(frameHost);
+  const host = new URL(frameHost, site);
   for (const { url, bytes } of requests) {
     const u = new URL(url);
     if (u.protocol === "blob:" || u.protocol === "data:") continue;

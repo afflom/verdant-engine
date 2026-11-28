@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "bootstrap/frame-sync.mjs",
-      "sha256": "5d874908a8f5813b6f7c1004ec0e73ec03584139bf7ac8ffabb2ad5c0eeee7af"
+      "sha256": "3a8e7a1a0cb09f405ee66e2072ca298c219a3af90802fbe31ca24de09bb4e573"
     },
     {
       "path": "bootstrap/icons.py",
@@ -15,7 +15,7 @@
     },
     {
       "path": "bootstrap/page.mjs",
-      "sha256": "8eee238bce9206ca58fc9be5471c28c0bdab82e2350ed78f1972da2a1da6581f"
+      "sha256": "eefccf99cb48bbd34c7c6f53e6b26e0e713e7474770747845a3d088156c5c083"
     },
     {
       "path": "bootstrap/precache.mjs",
@@ -31,7 +31,7 @@
     },
     {
       "path": "bootstrap/weight.mjs",
-      "sha256": "de432422e9931b4adf0f422a2030d7b38097a60a4d8fc9ed62fd20fe0c468373"
+      "sha256": "b64d78cbf3b508ad31e3cc001ff08d4022639d0bb43ff52e5a3ab28b9347ba3f"
     },
     {
       "path": "bootstrap/worker-runtime.mjs",
@@ -43,7 +43,7 @@
     },
     {
       "path": "site/app.mjs",
-      "sha256": "b5b30e78ab9b693fd6d29b89b9d2b74542340542864e99e4533a9ced2d987ee0"
+      "sha256": "360db4ef2383213a0e883efccfd9b5d93d3e498e745616570002074beea0a2be"
     },
     {
       "path": "site/guest-worker.mjs",

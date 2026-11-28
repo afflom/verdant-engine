@@ -113,6 +113,12 @@ jobs:
         run: |
           set -euo pipefail
           cp "$HOLO" site/app.holo
+          # The canonical frame, published beside the page from the engine's own
+          # frame source (site/app.json "frame": "./prism-frame/"), so no other
+          # host serves the frame this page runs.
+          npm ci --ignore-scripts --no-audit --no-fund
+          owner_frame=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          PRISM_FRAME_HOST="https://${owner_frame}.github.io/verdant-engine/prism-frame/" node frame/publish.mjs site/prism-frame "$GITHUB_SHA"
           node scripts/build-holo-v6.mjs --reprove site/generated/stitch-proof.holo --require-sources
           cp -r try/vendor site/vendor
           rm -rf site/vendor/prism-code/fixtures

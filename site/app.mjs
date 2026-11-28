@@ -38,7 +38,7 @@ function chip(element, text, state) {
 // it. ?frame=<sha256> pins one; offline, the service worker serves the last.
 async function frame() {
   if (customElements.get("prism-frame")) return;
-  const host = new URL(data.frame);
+  const host = new URL(data.frame, location.href);
   const pinned = new URLSearchParams(location.search).get("frame");
   try {
     const pointer = /^[0-9a-f]{64}$/.test(pinned ?? "")

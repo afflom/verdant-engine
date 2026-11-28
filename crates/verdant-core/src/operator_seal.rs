@@ -501,8 +501,12 @@ impl VerdantOperatorChannel {
                 continue;
             };
             let rel_str = rel.to_string_lossy().replace('\\', "/");
+            // The Prism frame (`prism-frame/`) is published beside the page for
+            // the gateway, like the Pages-only files below, and is not kernel.
             if rel_str == "frame"
                 || rel_str.starts_with("frame/")
+                || rel_str == "prism-frame"
+                || rel_str.starts_with("prism-frame/")
                 || rel_str == "stitch"
                 || rel_str.starts_with("stitch/")
                 || rel_str == "crates"
