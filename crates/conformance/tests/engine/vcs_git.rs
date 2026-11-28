@@ -142,3 +142,65 @@ fn git_history_hosted_and_mirrored_with_unchanged_ids_ve_82() {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+#[test]
+fn browser_holds_kernel_shards_and_exchanges_them_with_a_peer_ve_83() {
+    let src = scratch("ve83-src");
+    git(&src, &["init", "-q", "-b", "main"]);
+    git(&src, &["config", "user.email", "ve83@example.org"]);
+    git(&src, &["config", "user.name", "VE-83"]);
+    let body: String = (0..4000).map(|i| format!("kernel row {i}\n")).collect();
+    std::fs::write(src.join("k.txt"), &body).unwrap();
+    git(&src, &["add", "."]);
+    git(&src, &["commit", "-qm", "kernel"]);
+    let refs = String::from_utf8(git(&src, REFS)).unwrap();
+    let ids: String = String::from_utf8(git(&src, &["rev-list", "--objects", "--all"]))
+        .unwrap()
+        .lines()
+        .map(|l| format!("{}\n", l.split(' ').next().unwrap()))
+        .collect();
+    let mut pack_objects = Command::new("git")
+        .current_dir(&src)
+        .args(["pack-objects", "--stdout", "-q"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    pack_objects
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(ids.as_bytes())
+        .unwrap();
+    let pack = pack_objects.wait_with_output().unwrap().stdout;
+    let (history, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").expect("import");
+    let (shards, pin) = history.host("ve83/sample", 4, 8, vec![]).expect("host");
+
+    let hosted = scratch("ve83-hosted");
+    for s in &shards {
+        std::fs::write(
+            hosted.join(format!("shard-{}.stch", s.index)),
+            s.to_binary_stch2(),
+        )
+        .unwrap();
+    }
+    std::fs::write(hosted.join("pin.json"), pin.to_json().unwrap()).unwrap();
+
+    let o = Command::new("node")
+        .current_dir(super::repo_root())
+        .arg("scripts/check-stitch-kernel.mjs")
+        .arg(&hosted)
+        .output()
+        .expect("run check-stitch-kernel.mjs");
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        o.status.success() && stdout.contains("stitch-kernel: VERIFIED ve83/sample"),
+        "browser kernel custody failed: stdout={stdout} stderr={}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(stdout.contains("imported=8 peer-filled=4"), "{stdout}");
+
+    for d in [src, hosted] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

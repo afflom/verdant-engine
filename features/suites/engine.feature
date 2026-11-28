@@ -922,6 +922,12 @@ Feature: engine
     When Verdant imports the pack with its branches, tags and pull request heads, shards it 4 of 8 over Stitch, recovers it from the parity shards alone, extracts one path at one commit, and writes a bare repository
     Then every object re-hashes to its id, the merge keeps both parents, a flipped pack byte, a missing ref target and a wrong pinned SHA-256 are each refused, the extracted file equals its blob, and git fsck --strict passes with the same refs and revision list as the source
 
+  @VE-83 @build
+  Scenario: A browser holds Verdant kernel shards and exchanges them with a peer
+    Given a Git repository hosted 4 of 8 over Stitch with its verdant/git-history-pin/1 pin
+    When one browser imports the pin and every shard as dropped files, and a second browser holding only the pin fills itself from the first over a data channel
+    Then every shard verifies against the pin, both browsers rebuild the capsule to its pinned SHA-256, no message exceeds 16 KiB, a reopened store reloads every shard, and a tampered shard, an unpinned shard and a corrupted peer shard are each refused
+
   @VTK-65 @build
   Scenario: Verdant decodes affine and grouped signed activation blocks into strided binary32 lanes
     Given the original GGML affine and grouped eight-bit activation storage layouts
