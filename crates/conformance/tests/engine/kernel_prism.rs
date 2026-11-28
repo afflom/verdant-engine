@@ -63,7 +63,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
 }
 
 /// `VE-85`: the kernel is keyless. The answers are Verdant Studio's `Studio.Kernel` vectors
-/// (VS-279..VS-286, REQ-KERNEL-MAINTAINER), replayed against the engine's own catalog.
+/// (VS-279..VS-287, REQ-KERNEL-MAINTAINER), replayed against the engine's own catalog.
 #[test]
 fn keyless_kernel_admission_answers_as_studio_kernel_ve_85() {
     use verdant_core::kernel::{KernelCatalog, KernelCheck, KernelRecord, KernelVerification};
@@ -112,6 +112,13 @@ fn keyless_kernel_admission_answers_as_studio_kernel_ve_85() {
     assert_eq!(
         answer(at(&["kappa:k1"]), signed),
         "refused: kernel kappa:k2 carries a key signature, but the kernel is keyless: no key can sign for it, and only the Observer's own verification admits it (REQ-KERNEL-MAINTAINER)"
+    );
+    // VS-287: a kernel that names a maintainer other than the Observer.
+    let mut other = record("kappa:k2", "kappa:k1", Some("kappa:k1"), "kappa:k1");
+    other.maintainer = "prism:alex".to_string();
+    assert_eq!(
+        answer(at(&["kappa:k1"]), other),
+        "refused: kernel kappa:k2 names the maintainer prism:alex, but the kernel's only maintainer is the Verdant Observer (REQ-KERNEL-MAINTAINER)"
     );
     // VS-282: checks that did not pass, whether the verdict or any one check says so.
     let mut failed = record("kappa:k2", "kappa:k1", Some("kappa:k1"), "kappa:k1");

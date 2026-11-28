@@ -999,7 +999,7 @@ level = "build"
 suite = "engine"
 failure = "KernelAdmissionError"
 negative = "VE-85"
-statement = "The kernel is keyless: a release pin carries no signature and no quorum but a kernel record (its kappa, genesis kappa, W3C PROV-O parent, the Observer's verification naming its verifier and each check, and maintainer observer), and the global kernel catalog admits a record only when it carries no signature and its checks passed, as the genesis when no kernel exists and its own Observer verified it, and otherwise only when its lineage reaches the genesis, its parent is the current kernel and the current kernel's Observer verified it, answering as Verdant Studio's Studio.Kernel (VS-279..VS-286, REQ-KERNEL-MAINTAINER)"
+statement = "The kernel is keyless: a release pin carries no signature and no quorum but a kernel record (its kappa, genesis kappa, W3C PROV-O parent, the Observer's verification naming its verifier and each check, and maintainer observer), and the global kernel catalog admits a record only when it carries no signature, names the Observer as its maintainer and its checks passed, as the genesis when no kernel exists and its own Observer verified it, and otherwise only when its lineage reaches the genesis, its parent is the current kernel and the current kernel's Observer verified it, answering as Verdant Studio's Studio.Kernel (VS-279..VS-287, REQ-KERNEL-MAINTAINER)"
 
 [[id]]
 id = "VTK-65"

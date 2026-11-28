@@ -4,7 +4,7 @@
 //! kernel. A kernel record is admitted only when the Observer's own checks pass on it: the genesis
 //! by its own Observer, and every later kernel by the Observer of the current kernel. The pointer
 //! moves forward from the current kernel only, so the kernel never forks. The answers are those of
-//! Verdant Studio's `Studio.Kernel` model (VS-279..VS-286), which the tests replay.
+//! Verdant Studio's `Studio.Kernel` model (VS-279..VS-287), which the tests replay.
 
 use serde::{Deserialize, Serialize};
 
@@ -109,11 +109,15 @@ impl KernelCatalog {
     }
 
     /// Admits `candidate` and moves the kernel pointer to it, or refuses it. The checks run in
-    /// order: no signature, verification passed, then genesis or lineage, parent and verifier.
+    /// order: no signature, the Observer as maintainer, verification passed, then genesis or lineage, parent and verifier.
     pub fn admit(&mut self, r: &KernelRecord) -> Result<String, KernelAdmissionError> {
         let c = &r.kappa;
-        if r.signature.is_some() || r.maintainer != KERNEL_MAINTAINER {
+        if r.signature.is_some() {
             return refuse(format!("refused: kernel {c} carries a key signature, but the kernel is keyless: no key can sign for it, and only the Observer's own verification admits it {REQ}"));
+        }
+        if r.maintainer != KERNEL_MAINTAINER {
+            let m = &r.maintainer;
+            return refuse(format!("refused: kernel {c} names the maintainer {m}, but the kernel's only maintainer is the Verdant Observer {REQ}"));
         }
         if !r.verification.passed() {
             return refuse(format!(
