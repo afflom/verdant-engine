@@ -151,4 +151,4 @@ const reopened = createKernelCustody({ store: keptStore, budgetOverrides: { stor
 const restored = await reopened.restore();
 if (restored[0]?.held.length !== result.held.length) fail(`restore kept ${restored[0]?.held.length} of ${result.held.length} shards`);
 
-console.log(`stitch-kernel: VERIFIED ${result.repository} capsule=${result.capsuleKappa} imported=${result.held.length} peer-filled=${got.length} messages<=${KERNEL_CHUNK_BYTES}B`);
+console.log(`stitch-kernel: VERIFIED ${result.name} capsule=${result.capsuleKappa} imported=${result.held.length} peer-filled=${got.length} messages<=${KERNEL_CHUNK_BYTES}B`);

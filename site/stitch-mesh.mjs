@@ -569,7 +569,7 @@ function buildMeshDialog() {
       const { custody } = await kernelCustody();
       const { results, refused } = await custody.importFiles(kernelInput.files);
       log.textContent = results
-        .map((r) => `${r.repository}: holding shards ${r.held.join(", ")}; capsule ${r.capsule.checked ? "verified " + r.capsuleKappa.slice(0, 16) + "…" : "not rebuilt (" + r.capsule.reason + ")"}`)
+        .map((r) => `${r.name}: holding shards ${r.held.join(", ")}; capsule ${r.capsule.checked ? "verified " + r.capsuleKappa.slice(0, 16) + "…" : "not rebuilt (" + r.capsule.reason + ")"}`)
         .concat(refused.map((x) => `Refused ${x.file}: ${x.reason}`))
         .join("\n");
     } catch (err) {

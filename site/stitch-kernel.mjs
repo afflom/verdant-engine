@@ -1,7 +1,7 @@
 // Verdant Engine — kernel shard custody in the browser (VE-83).
 //
 // A browser that holds kernel shards is a Verdant host: shards are pinned to Verdant, never to one gateway.
-// This module (1) imports pinned Git-history shards (`verdant/git-history-pin/1`, VE-82) that a person drops
+// This module (1) imports pinned Git-history shards (`verdant/git-history-pin/2`, VE-82) that a person drops
 // in as files, (2) keeps each one in the origin's private file system (WHATWG File System, OPFS) only after
 // its STCH2 header, payload SHA-256 and capsule kappa match the pin, and (3) serves and fetches shards over
 // a WebRTC data channel (RFC 8831), in messages of at most 16 KiB, the size RFC 8831 section 6.6 says
@@ -9,7 +9,7 @@
 
 import { verifyStch2Shard, createResourceAdmissionLedger } from "./stitch-swarm.mjs";
 
-export const KERNEL_PIN_SPEC = "verdant/git-history-pin/1";
+export const KERNEL_PIN_SPEC = "verdant/git-history-pin/2";
 export const KERNEL_CHANNEL_LABEL = "verdant-kernel-v1";
 export const KERNEL_CHUNK_BYTES = 16 * 1024;
 const KERNEL_SEND_HIGH_BYTES = 1024 * 1024;
@@ -26,11 +26,12 @@ function toHex(u8) {
   return out;
 }
 
-// A `verdant/git-history-pin/1` document, checked.
+// A `verdant/git-history-pin/2` document, checked: named stitch://verdant/<name>.
 export function parseKernelPin(text) {
   const pin = typeof text === "string" ? JSON.parse(text) : text;
   if (pin?.spec !== KERNEL_PIN_SPEC) throw new Error(`Not a ${KERNEL_PIN_SPEC} document`);
   const kappa = String(pin.capsuleKappa || "").toLowerCase();
+  if (!/^stitch:\/\/verdant\/[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/.test(String(pin.name))) throw new Error("Pin name must be stitch://verdant/<name>");
   if (!HEX64.test(kappa)) throw new Error("Pin capsuleKappa must be a 64-character SHA-256 hex digest");
   const k = Number(pin.dataShardsK);
   const n = Number(pin.totalShardsN);
@@ -145,7 +146,7 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
     pins.set(pin.capsuleKappa, pin);
     if (!held.has(pin.capsuleKappa)) held.set(pin.capsuleKappa, new Map());
     await store.write(pin.capsuleKappa, "pin.json", te.encode(JSON.stringify(pin)));
-    emit("pin-added", { repository: pin.repository, capsuleKappa: pin.capsuleKappa });
+    emit("pin-added", { name: pin.name, capsuleKappa: pin.capsuleKappa });
     return pin;
   }
 
@@ -158,7 +159,7 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
     budget.reserve({ requests: 1, storageBytes: u8.byteLength, computeSteps: 1 });
     held.get(kappa).set(shard.index, u8);
     await store.write(kappa, `shard-${shard.index}.stch`, u8);
-    emit("shard-held", { repository: pin.repository, index: shard.index, bytes: u8.byteLength });
+    emit("shard-held", { name: pin.name, index: shard.index, bytes: u8.byteLength });
     return { capsuleKappa: kappa, index: shard.index };
   }
 
@@ -176,7 +177,7 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
     const results = [];
     for (const [kappa, pin] of pins) {
       const capsule = await verifyCapsuleFromDataShards(pin, held.get(kappa));
-      results.push({ repository: pin.repository, capsuleKappa: kappa, held: [...held.get(kappa).keys()].sort((a, b) => a - b), capsule });
+      results.push({ name: pin.name, capsuleKappa: kappa, held: [...held.get(kappa).keys()].sort((a, b) => a - b), capsule });
     }
     emit("imported", { results, refused });
     return { results, refused };
@@ -204,7 +205,7 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
 
   function inventory() {
     return [...pins.values()].map((pin) => ({
-      repository: pin.repository,
+      name: pin.name,
       capsuleKappa: pin.capsuleKappa,
       held: [...held.get(pin.capsuleKappa).keys()].sort((a, b) => a - b),
     }));

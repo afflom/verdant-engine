@@ -596,8 +596,34 @@ impl VerdantOperatorChannel {
                             let mut out_lines = Vec::new();
                             let mut in_block = false;
                             let mut in_bt = false;
+                            // A block comment that starts a line is dropped through its closing
+                            // line, unless code follows its `*/` there (then that line is kept).
+                            let mut dropping = false;
                             for line in src.lines() {
                                 let trimmed = line.trim_start();
+                                if dropping {
+                                    match line.find("*/") {
+                                        None => continue,
+                                        Some(e) if line[e + two..].trim().is_empty() => {
+                                            dropping = false;
+                                            in_block = false;
+                                            continue;
+                                        }
+                                        Some(_) => dropping = false,
+                                    }
+                                } else if !in_block && !in_bt && trimmed.starts_with("/*") {
+                                    match trimmed[two..].find("*/") {
+                                        None => {
+                                            dropping = true;
+                                            in_block = true;
+                                            continue;
+                                        }
+                                        Some(e) if trimmed[two + e + two..].trim().is_empty() => {
+                                            continue;
+                                        }
+                                        Some(_) => {}
+                                    }
+                                }
                                 if !in_block
                                     && !in_bt
                                     && (trimmed.is_empty() || trimmed.starts_with("//"))

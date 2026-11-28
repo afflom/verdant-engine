@@ -924,7 +924,7 @@ Feature: engine
 
   @VE-83 @build
   Scenario: A browser holds Verdant kernel shards and exchanges them with a peer
-    Given a Git repository hosted 4 of 8 over Stitch with its verdant/git-history-pin/1 pin
+    Given a Git repository hosted 4 of 8 over Stitch with its verdant/git-history-pin/2 pin
     When one browser imports the pin and every shard as dropped files, and a second browser holding only the pin fills itself from the first over a data channel
     Then every shard verifies against the pin, both browsers rebuild the capsule to its pinned SHA-256, no message exceeds 16 KiB, a reopened store reloads every shard, and a tampered shard, an unpinned shard and a corrupted peer shard are each refused
 

@@ -172,7 +172,7 @@ fn tampered_pack_and_missing_ref_are_refused() {
 #[test]
 fn hosted_history_recovers_from_any_four_of_eight() {
     let (_d, h) = sample();
-    let (shards, pin) = h.host("t/t", 4, 8, vec![]).unwrap();
+    let (shards, pin) = h.host("stitch://verdant/t", 4, 8, vec![]).unwrap();
     let back = VerdantGitHistory::recover(&shards[4..], &pin).unwrap();
     assert_eq!(back, h);
     let mut wrong = pin.clone();
@@ -207,9 +207,9 @@ fn crafted_pack_heads_are_refused() {
 #[test]
 fn duplicate_objects_and_foreign_shards_are_refused() {
     let (_d, h) = sample();
-    let (shards, pin) = h.host("t/t", 4, 8, vec![]).unwrap();
+    let (shards, pin) = h.host("stitch://verdant/t", 4, 8, vec![]).unwrap();
     assert!(shards.iter().all(|s| pin.admits(s)));
-    let (other, _) = h.host("t/t", 2, 4, vec![]).unwrap();
+    let (other, _) = h.host("stitch://verdant/t", 2, 4, vec![]).unwrap();
     assert!(
         !pin.admits(&other[0]),
         "a shard of another geometry admitted"

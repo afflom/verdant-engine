@@ -95,7 +95,9 @@ fn git_history_hosted_and_mirrored_with_unchanged_ids_ve_82() {
     let main = history.refs["refs/heads/main"].clone();
     assert_eq!(history.commit_parents(&main).unwrap().len(), 2);
 
-    let (shards, pin) = history.host("ve82/sample", 4, 8, vec![]).expect("host");
+    let (shards, pin) = history
+        .host("stitch://verdant/ve82-sample", 4, 8, vec![])
+        .expect("host");
     let back = VerdantGitHistory::recover(&shards[4..], &pin).expect("recover from parity shards");
     assert_eq!(back, history);
 
@@ -174,7 +176,9 @@ fn browser_holds_kernel_shards_and_exchanges_them_with_a_peer_ve_83() {
         .unwrap();
     let pack = pack_objects.wait_with_output().unwrap().stdout;
     let (history, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").expect("import");
-    let (shards, pin) = history.host("ve83/sample", 4, 8, vec![]).expect("host");
+    let (shards, pin) = history
+        .host("stitch://verdant/ve83-sample", 4, 8, vec![])
+        .expect("host");
 
     let hosted = scratch("ve83-hosted");
     for s in &shards {
@@ -194,7 +198,8 @@ fn browser_holds_kernel_shards_and_exchanges_them_with_a_peer_ve_83() {
         .expect("run check-stitch-kernel.mjs");
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert!(
-        o.status.success() && stdout.contains("stitch-kernel: VERIFIED ve83/sample"),
+        o.status.success()
+            && stdout.contains("stitch-kernel: VERIFIED stitch://verdant/ve83-sample"),
         "browser kernel custody failed: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
     );

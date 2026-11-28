@@ -746,10 +746,16 @@ impl VerdantReleaseCapsule {
             payloads.insert(clean.to_string(), bytes.clone());
         }
         #[cfg(feature = "capsule-gzip")]
+        // Text first, then already-compressed binaries, each grouped by extension: text then shares
+        // the gzip window with similar text instead of with incompressible bytes.
         entries.sort_by(|a, b| {
             let ext_a = a.path.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
             let ext_b = b.path.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
-            ext_a.cmp(ext_b).then_with(|| a.path.cmp(&b.path))
+            let packed = |e: &str| matches!(e, "wasm" | "woff2" | "png" | "holo" | "uorc");
+            packed(ext_a)
+                .cmp(&packed(ext_b))
+                .then_with(|| ext_a.cmp(ext_b))
+                .then_with(|| a.path.cmp(&b.path))
         });
         let mut raw_body = Vec::with_capacity(total_payload_bytes);
         for entry in &entries {

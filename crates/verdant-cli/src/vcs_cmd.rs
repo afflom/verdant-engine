@@ -8,7 +8,7 @@ use verdant_core::vcs_git::{GitHostingPin, VerdantGitHistory};
 const TEN_BITS: usize = (1 + 1) * (1 + 1) * (1 + 1) + (1 + 1);
 const FORTY_FIVE_MIB_UNITS: usize = (TEN_BITS - 1) * (TEN_BITS / (1 + 1));
 
-const VCS_USAGE: &str = "verdant vcs git-host --pack <history.pack> --refs <for-each-ref.txt> --head <refname> --repository <owner/name> --out <dir> [--max-shard-bytes <n>] [--relay <url>]...\n\
+const VCS_USAGE: &str = "verdant vcs git-host --pack <history.pack> --refs <for-each-ref.txt> --head <refname> --name stitch://verdant/<name> --out <dir> [--max-shard-bytes <n>] [--relay <url>]... [--mirror <url>]...\n\
 verdant vcs git-fetch --pin <pin.json> --shards <dir> --git-dir <bare.git>\n\
 verdant vcs git-extract --pin <pin.json> --shards <dir> --commit <id> [--path <prefix>] --out <dir>";
 
@@ -30,10 +30,13 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
     let two = 1usize + 1usize;
     let mut opts: BTreeMap<String, String> = BTreeMap::new();
     let mut relays = Vec::new();
+    let mut mirrors = Vec::new();
     let mut i = two;
     while i + 1 < args.len() {
         if args[i] == "--relay" {
             relays.push(args[i + 1].trim_end_matches('/').to_string());
+        } else if args[i] == "--mirror" {
+            mirrors.push(args[i + 1].clone());
         } else {
             opts.insert(
                 args[i].trim_start_matches("--").to_string(),
@@ -68,9 +71,10 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
                 })?,
                 None => default_max,
             };
-            let (shards, pin) = h
-                .host_bounded(&need("repository")?, max, relays)
+            let (shards, mut pin) = h
+                .host_bounded(&need("name")?, max, relays)
                 .map_err(|e| rejected("vcs git-host", e))?;
+            pin.mirrors = mirrors;
             let (k, n) = (pin.data_shards_k, pin.total_shards_n);
             std::fs::create_dir_all(&out).map_err(|e| io_err(&out, &e))?;
             for s in &shards {
@@ -81,8 +85,8 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
             let json = pin.to_json().map_err(|e| rejected("vcs git-host", e))?;
             std::fs::write(&pin_p, json + "\n").map_err(|e| io_err(&pin_p, &e))?;
             Ok(format!(
-                "GIT HISTORY HOSTED: repository={} objects={objects} commits={} merges={} refs={} capsule={} bytes={} shards={k}of{n}",
-                pin.repository, pin.closure.commits, pin.closure.merge_commits, pin.closure.refs, pin.capsule_kappa, pin.capsule_byte_len
+                "GIT HISTORY HOSTED: name={} objects={objects} commits={} merges={} refs={} capsule={} bytes={} shards={k}of{n}",
+                pin.name, pin.closure.commits, pin.closure.merge_commits, pin.closure.refs, pin.capsule_kappa, pin.capsule_byte_len
             ))
         }
         Some("git-fetch") => {
@@ -92,8 +96,8 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
                 .write_bare_repository(&git_dir)
                 .map_err(|e| rejected("vcs git-fetch", e))?;
             Ok(format!(
-                "GIT HISTORY FETCHED: repository={} capsule={} shards_used={} objects={written} head={} git_dir={}",
-                pin.repository, pin.capsule_kappa, shards.len(), h.head, git_dir.display()
+                "GIT HISTORY FETCHED: name={} capsule={} shards_used={} objects={written} head={} git_dir={}",
+                pin.name, pin.capsule_kappa, shards.len(), h.head, git_dir.display()
             ))
         }
         Some("git-extract") => {
@@ -105,8 +109,8 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
                 .extract(&commit, &path, &out)
                 .map_err(|e| rejected("vcs git-extract", e))?;
             Ok(format!(
-                "GIT TREE EXTRACTED: repository={} capsule={} commit={commit} path={path} files={n} out={}",
-                pin.repository, pin.capsule_kappa, out.display()
+                "GIT TREE EXTRACTED: name={} capsule={} commit={commit} path={path} files={n} out={}",
+                pin.name, pin.capsule_kappa, out.display()
             ))
         }
         _ => Err(CliCommandError::InvalidUsage {

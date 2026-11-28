@@ -860,6 +860,11 @@ impl VerdantGitHistory {
 
 const CAPSULE_MAGIC: &[u8; 1 << FOUR] = b"VDNT_GIT_HIST_V1";
 
+/// The pin format: `verdant/git-history-pin/2` names histories by Verdant URI, with mirrors.
+pub const GIT_HISTORY_PIN_SPEC: &str = "verdant/git-history-pin/2";
+/// The URI scheme and authority every Verdant-hosted history name uses.
+pub const VERDANT_NAME_PREFIX: &str = "stitch://verdant/";
+
 /// The address of a Verdant-hosted Git history: the SHA-256 of its capsule, the Reed-Solomon
 /// layout of its Stitch shards, and the refs it holds. Carriers are untrusted transport
 /// (`principle6ZeroTrustVerifiedHydration`): a reader takes any `k` shards from any relay and
@@ -867,10 +872,14 @@ const CAPSULE_MAGIC: &[u8; 1 << FOUR] = b"VDNT_GIT_HIST_V1";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitHostingPin {
-    /// Format identifier (`verdant/git-history-pin/1`).
+    /// Format identifier (`verdant/git-history-pin/2`).
     pub spec: String,
-    /// Repository name the history was imported as (`owner/name`).
-    pub repository: String,
+    /// The history's Verdant name, a `stitch://verdant/<name>` URI (the scheme Verdant releases use).
+    /// The capsule SHA-256 is its address; the name never resolves through any other host.
+    pub name: String,
+    /// Outside copies this history is mirrored to (for example a GitHub URL). Write-only targets:
+    /// nothing is ever read from a mirror.
+    pub mirrors: Vec<String>,
     /// SHA-256 hex of the history capsule.
     pub capsule_kappa: String,
     /// Exact capsule byte length.
@@ -891,6 +900,27 @@ pub struct GitHostingPin {
     pub stitch_relays: Vec<String>,
 }
 
+/// A Verdant history name: `stitch://verdant/` then lowercase ASCII letters, digits and hyphens,
+/// optionally in `/`-separated segments. Owner prefixes from other hosts have no place in it.
+pub fn check_verdant_name(name: &str) -> Result<(), StitchCustodyError> {
+    let rest = name.strip_prefix(VERDANT_NAME_PREFIX).unwrap_or("");
+    let ok = !rest.is_empty()
+        && rest.split('/').all(|seg| {
+            !seg.is_empty()
+                && !seg.starts_with('-')
+                && seg
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        });
+    if ok {
+        Ok(())
+    } else {
+        Err(refuse(format!(
+            "`{name}` is not a Verdant name ({VERDANT_NAME_PREFIX}<name>)"
+        )))
+    }
+}
+
 impl GitHostingPin {
     /// Whether `shard` belongs to this pin: same capsule SHA-256, length and k-of-n geometry.
     pub fn admits(&self, shard: &crate::network::StitchRsShard) -> bool {
@@ -907,7 +937,15 @@ impl GitHostingPin {
 
     /// Parses a pin.
     pub fn from_json(raw: &str) -> Result<Self, StitchCustodyError> {
-        serde_json::from_str(raw).map_err(|e| refuse(format!("parse pin: {e}")))
+        let pin: Self = serde_json::from_str(raw).map_err(|e| refuse(format!("parse pin: {e}")))?;
+        if pin.spec != GIT_HISTORY_PIN_SPEC {
+            return Err(refuse(format!(
+                "pin spec `{}` is not {GIT_HISTORY_PIN_SPEC}",
+                pin.spec
+            )));
+        }
+        check_verdant_name(&pin.name)?;
+        Ok(pin)
     }
 }
 
@@ -915,11 +953,12 @@ impl VerdantGitHistory {
     /// Encodes, shards (`k`-of-`n` Reed-Solomon) and pins this history for Stitch hosting.
     pub fn host(
         &self,
-        repository: &str,
+        name: &str,
         data_shards_k: u8,
         total_shards_n: u8,
         stitch_relays: Vec<String>,
     ) -> Result<(Vec<crate::network::StitchRsShard>, GitHostingPin), StitchCustodyError> {
+        check_verdant_name(name)?;
         let closure = self.verify()?;
         let capsule = self.encode_capsule()?;
         if u32::try_from(capsule.len()).is_err() {
@@ -934,8 +973,9 @@ impl VerdantGitHistory {
             total_shards_n,
         )?;
         let pin = GitHostingPin {
-            spec: "verdant/git-history-pin/1".to_string(),
-            repository: repository.to_string(),
+            spec: GIT_HISTORY_PIN_SPEC.to_string(),
+            name: name.to_string(),
+            mirrors: Vec::new(),
             capsule_kappa: sha256_hex(&capsule),
             capsule_byte_len: capsule.len(),
             data_shards_k,
@@ -957,7 +997,7 @@ impl VerdantGitHistory {
     /// them recover it. A history too large for 32 shards of that size gets larger shards.
     pub fn host_bounded(
         &self,
-        repository: &str,
+        name: &str,
         max_shard_bytes: usize,
         stitch_relays: Vec<String>,
     ) -> Result<(Vec<crate::network::StitchRsShard>, GitHostingPin), StitchCustodyError> {
@@ -977,7 +1017,7 @@ impl VerdantGitHistory {
                 "history needs {n} shards, more than a pin can name"
             ))
         })?;
-        self.host(repository, k8, n8, stitch_relays)
+        self.host(name, k8, n8, stitch_relays)
     }
 
     /// Recovers a hosted history from any `k` of its shards and refuses it unless the capsule

@@ -985,7 +985,7 @@ statement = "Verdant hosts a Git repository's complete history in VerdantVcs as 
 id = "VE-83"
 level = "build"
 suite = "engine"
-statement = "A browser holds Verdant kernel shards: it imports a verdant/git-history-pin/1 pin and its STCH2 shards dropped in as files, keeps each in OPFS only when its header, payload SHA-256 and capsule kappa match the pin, rebuilds the capsule from the data shards against its pinned SHA-256, reloads and re-checks them when reopened, and serves and fetches them over a WebRTC data channel in messages of at most 16 KiB, refusing tampered, unpinned and corrupted peer shards"
+statement = "A browser holds Verdant kernel shards: it imports a verdant/git-history-pin/2 pin and its STCH2 shards dropped in as files, keeps each in OPFS only when its header, payload SHA-256 and capsule kappa match the pin, rebuilds the capsule from the data shards against its pinned SHA-256, reloads and re-checks them when reopened, and serves and fetches them over a WebRTC data channel in messages of at most 16 KiB, refusing tampered, unpinned and corrupted peer shards"
 
 [[id]]
 id = "VTK-65"
