@@ -8,34 +8,34 @@
       "domainSlug": "starfall-bastion",
       "genre": "first-person-shooter",
       "genreLabel": "First-Person Shooter",
-      "payloadSha256": "902462b305e83c16673c67421b31352075fe5cee47a7f9be3057540d42c43822",
+      "payloadSha256": "6426ba62e401fc13f1d8c2fc546cff8e0ac123fc9b0d8b0e2be33d1f40360830",
       "publishedAt": "2026-11-19T00:00:00Z",
       "publisherId": "prism:verdant-curated",
       "schemaType": "VideoGame",
       "seeded": true,
       "stitchShards": [
         {
-          "bytes": 979,
+          "bytes": 991,
           "index": 0,
           "role": "Shard A",
-          "sha256": "103e271c858ce10aeda86997d8f017e9"
+          "sha256": "0ed6cef7c9c9efd55c98f27f659f7378"
         },
         {
-          "bytes": 979,
+          "bytes": 991,
           "index": 1,
           "role": "Shard B",
-          "sha256": "e7005b50a60cbc6a96afa098ae071d31"
+          "sha256": "6158ed168c0bb07dab136315666dab5a"
         },
         {
-          "bytes": 979,
+          "bytes": 991,
           "index": 2,
           "role": "Parity (A ^ B)",
-          "sha256": "17016d7f86bdcaf1aa32fdd6366ff815"
+          "sha256": "11b18393d3f1bb0f04f3c00ebd4159a5"
         }
       ],
       "summary": "Fast-paced 3D arena FPS with 64-triangle Morton meshlets, UHD 4K CAS resolve, and calibrated stone arena acoustics.",
       "title": "Starfall Vanguard",
-      "uorcBytes": 1804,
+      "uorcBytes": 1827,
       "worldTitle": "Starfall Bastion Arena"
     },
     {
@@ -44,34 +44,34 @@
       "domainSlug": "meridian-observatory",
       "genre": "mmo-universe",
       "genreLabel": "MMO Universe",
-      "payloadSha256": "2dd534f2f7adebe8e4acd64cdbdbf467981ba72bc88b5a4b93f1ec9cc0a7249d",
+      "payloadSha256": "667dae63b55dd94be390165683cf91f2a0a58056d077bd45397fe2237a517d8f",
       "publishedAt": "2026-11-19T00:00:00Z",
       "publisherId": "prism:verdant-curated",
       "schemaType": "VideoGame",
       "seeded": true,
       "stitchShards": [
         {
-          "bytes": 980,
+          "bytes": 990,
           "index": 0,
           "role": "Shard A",
-          "sha256": "04c9ecbc7e7f808a933739f193f6852c"
+          "sha256": "486c14b359e0d2b7ecb4f391544261c1"
         },
         {
-          "bytes": 980,
+          "bytes": 990,
           "index": 1,
           "role": "Shard B",
-          "sha256": "622d9a8e1b27a4703a385d825be4453d"
+          "sha256": "8edac1eec49289e30f0155c1e71b2cb6"
         },
         {
-          "bytes": 980,
+          "bytes": 990,
           "index": 2,
           "role": "Parity (A ^ B)",
-          "sha256": "3ee9fdf46810e6eb57a708f2f865e872"
+          "sha256": "6f021d0b941f896c270c1504a71b8e22"
         }
       ],
       "summary": "Multi-sector floating-origin universe featuring celestial observatories, synchronized world shards, and persistent state recovery.",
       "title": "Meridian Expanse",
-      "uorcBytes": 1805,
+      "uorcBytes": 1825,
       "worldTitle": "Meridian Celestial Observatory"
     },
     {
@@ -80,34 +80,34 @@
       "domainSlug": "glasshouse-chronicle",
       "genre": "indie-side-scroller",
       "genreLabel": "Indie Side-Scroller",
-      "payloadSha256": "b77954e003192ad9c4f9661e2d0229634fdb609262fbc3b9576c451cff6b4006",
+      "payloadSha256": "02a981312721267324bf6ca4d884084b0cc2117a9d957dad5e52cbb79a3ebef8",
       "publishedAt": "2026-11-19T00:00:00Z",
       "publisherId": "prism:verdant-curated",
       "schemaType": "VideoGame",
       "seeded": true,
       "stitchShards": [
         {
-          "bytes": 984,
+          "bytes": 993,
           "index": 0,
           "role": "Shard A",
-          "sha256": "e01156c3b1ba0a367488e6fb44cb7f1c"
+          "sha256": "b1f10bf2cdce87b97287d58c6445751f"
         },
         {
-          "bytes": 984,
+          "bytes": 993,
           "index": 1,
           "role": "Shard B",
-          "sha256": "1fcfd20f329d54ec330193eb3e90efb8"
+          "sha256": "23310d7a8c32ba92cae353cb980da267"
         },
         {
-          "bytes": 984,
+          "bytes": 993,
           "index": 2,
           "role": "Parity (A ^ B)",
-          "sha256": "4a77911f2a0353b5cd30573be69e2459"
+          "sha256": "ce3d2d3c5e436ebaccb3b986ad3ed971"
         }
       ],
       "summary": "Atmospheric botanical side-scroller built with 2.5D spline traversal, conservatory glass acoustics, and grounded character dialogue.",
       "title": "Glasshouse Canopy Runner",
-      "uorcBytes": 1813,
+      "uorcBytes": 1832,
       "worldTitle": "Glasshouse Botanical Chronicle"
     },
     {
@@ -116,34 +116,34 @@
       "domainSlug": "sunspire-regatta",
       "genre": "coastal-adventure",
       "genreLabel": "3D Coastal Adventure",
-      "payloadSha256": "b21c89a597b63269f95328f08de11e95dfbc86bbe4c6ec1bc0dbc03e7fe00ff1",
+      "payloadSha256": "952e6ebb765640eb06615c8ef8419f2457232d3a3fcc32468fc20803424da926",
       "publishedAt": "2026-11-19T00:00:00Z",
       "publisherId": "prism:verdant-curated",
       "schemaType": "VideoGame",
       "seeded": true,
       "stitchShards": [
         {
-          "bytes": 980,
+          "bytes": 991,
           "index": 0,
           "role": "Shard A",
-          "sha256": "0ca712b05600820948f216017b2a5c90"
+          "sha256": "fdc44096efa0169f207e664f2f7427e6"
         },
         {
-          "bytes": 980,
+          "bytes": 991,
           "index": 1,
           "role": "Shard B",
-          "sha256": "8e25d2dc2d6f0c31ed947ea6354cdbb2"
+          "sha256": "0e44ba8802235d031496395194f0836f"
         },
         {
-          "bytes": 980,
+          "bytes": 991,
           "index": 2,
           "role": "Parity (A ^ B)",
-          "sha256": "635f1f9829e7291336f003eb552a3a23"
+          "sha256": "881cde7d7b1e5dff01588e84381f7a9d"
         }
       ],
       "summary": "Coastal 3D action trial set across the Sunspire stone arch basin with beacon harmonization, patrol hulls, and 3rd/1st person cameras.",
       "title": "Sunspire Beacon Trials",
-      "uorcBytes": 1805,
+      "uorcBytes": 1828,
       "worldTitle": "Sunspire Harbor Regatta"
     }
   ],

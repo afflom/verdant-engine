@@ -33,7 +33,7 @@
       "owningManagerId": "mgr-observer-executive",
       "category": "in-process",
       "passed": true,
-      "durationMs": 0,
+      "durationMs": 7,
       "detail": "valid=true entries=16 violations=0"
     },
     {
@@ -69,5 +69,5 @@
       "detail": "total=257 (rust=106, test=28, lex=72, feature=3, model=17, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "c8957966c21989993a78febf11e4f22755ce64565cdf4cfdc469218abc486524"
+  "reportKappaHex": "e6e93e39df2d80a2dd856549e79da7b9d90aa88b751eedba1d8708ebdc26d2b1"
 }
