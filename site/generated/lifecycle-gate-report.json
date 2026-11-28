@@ -9,14 +9,14 @@
   "totalCount": 6,
   "passRatePermille": 1000,
   "liftedCoverage": {
-    "rustModules": 105,
-    "verificationTestModules": 27,
+    "rustModules": 106,
+    "verificationTestModules": 28,
     "lexleanModules": 72,
     "featureSuiteModules": 3,
     "modelGovernanceModules": 17,
     "automationScriptModules": 22,
     "viewpointModules": 9,
-    "totalLiftedModules": 255,
+    "totalLiftedModules": 257,
     "allCategoriesLifted": true
   },
   "checks": [
@@ -66,8 +66,8 @@
       "category": "in-process",
       "passed": true,
       "durationMs": 0,
-      "detail": "total=255 (rust=105, test=27, lex=72, feature=3, model=17, script=22, view=9)"
+      "detail": "total=257 (rust=106, test=28, lex=72, feature=3, model=17, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "00024d7af9587272ec85ea23b72bec3efcdbe0ae6e545d69e021416983081c80"
+  "reportKappaHex": "c8957966c21989993a78febf11e4f22755ce64565cdf4cfdc469218abc486524"
 }

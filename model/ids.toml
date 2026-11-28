@@ -1002,6 +1002,14 @@ negative = "VE-85"
 statement = "The kernel is keyless: a release pin carries no signature and no quorum but a kernel record (its kappa, genesis kappa, W3C PROV-O parent, the Observer's verification naming its verifier and each check, and maintainer observer), and the global kernel catalog admits a record only when it carries no signature, names the Observer as its maintainer and its checks passed, as the genesis when no kernel exists and its own Observer verified it, and otherwise only when its lineage reaches the genesis, its parent is the current kernel and the current kernel's Observer verified it, answering as Verdant Studio's Studio.Kernel (VS-279..VS-287, REQ-KERNEL-MAINTAINER)"
 
 [[id]]
+id = "VE-86"
+level = "build"
+suite = "engine"
+failure = "CatalogPinError"
+negative = "VE-86"
+statement = "Only the kernel is globally discoverable: a catalog pin (verdant/catalog-pin/1) carries the current kernel as a shared reference and references Prisms by Verdant name and capsule kappa with a shared or private stream visibility, names each once and names no carrier, and its kappa is the reference other catalogs name it by, so sharing any catalog also distributes the kernel (REQ-KERNEL-PRISM, REQ-STREAM-VISIBILITY)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

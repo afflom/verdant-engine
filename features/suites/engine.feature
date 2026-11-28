@@ -940,6 +940,12 @@ Feature: engine
     When a kernel record is offered for admission
     Then the genesis verified by its own Observer and a successor of kappa:k1 that kappa:k1's Observer verified are admitted and move the kernel pointer, while a signed record, one naming a maintainer other than the Observer, one whose checks failed, a broken lineage, a parent other than the current kernel, a verifier outside the kernel and a second genesis are each refused with Studio.Kernel's answer
 
+  @VE-86 @build @rejects
+  Scenario: A catalog carries the current kernel and names no carrier
+    Given the current kernel and a catalog pin that references Verdant Studio
+    When the catalog pin is checked
+    Then it is admitted with its kappa, while a stale kernel, a private kernel, a relay field, a repeated name, an unknown visibility and a GitHub-style name are each refused with the reason
+
   @VTK-65 @build
   Scenario: Verdant decodes affine and grouped signed activation blocks into strided binary32 lanes
     Given the original GGML affine and grouped eight-bit activation storage layouts

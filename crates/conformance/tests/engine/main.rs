@@ -16,6 +16,7 @@ pub(crate) fn wasm_abi_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+mod catalog_pin;
 mod core;
 mod governance;
 mod kernel_prism;
