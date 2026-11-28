@@ -916,6 +916,12 @@ Feature: engine
     When Verdant audits its parametric ratchet and synthesizes the Observer self-refinement agenda
     Then every hand-written Rust file is at most 1145 lines, every shipped JS file is at most 850 lines, Observatory health reaches 1000 permille with overall score at least 984 permille, and at least 615 constructive Rust functions are MIR-lifted
 
+  @VE-82 @build
+  Scenario: Verdant hosts a Git repository's complete history and mirrors it back with every object id unchanged
+    Given a Git repository with a merge, an annotated tag and delta-compressed objects, packed by git pack-objects, and catalogs/git/git-object-format.json
+    When Verdant imports the pack with its branches, tags and pull request heads, shards it 4 of 8 over Stitch, recovers it from the parity shards alone, extracts one path at one commit, and writes a bare repository
+    Then every object re-hashes to its id, the merge keeps both parents, a flipped pack byte, a missing ref target and a wrong pinned SHA-256 are each refused, the extracted file equals its blob, and git fsck --strict passes with the same refs and revision list as the source
+
   @VTK-65 @build
   Scenario: Verdant decodes affine and grouped signed activation blocks into strided binary32 lanes
     Given the original GGML affine and grouped eight-bit activation storage layouts

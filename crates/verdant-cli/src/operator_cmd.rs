@@ -2,7 +2,13 @@
 
 use super::*;
 
+#[path = "vcs_cmd.rs"]
+mod vcs_cmd;
+
 pub(crate) fn run_operator_command(args: &[String]) -> Result<String, CliCommandError> {
+    if args.first().map(String::as_str) == Some("vcs") {
+        return vcs_cmd::run_vcs_command(args);
+    }
     if args.first().map(String::as_str) == Some("gateway") {
         let action = args.get(1).map(String::as_str).unwrap_or("verify");
         let two = 1usize + 1usize;

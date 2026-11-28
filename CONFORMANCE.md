@@ -165,6 +165,7 @@ model does not sanction.
 | `VTK-63` | `build` | Verdant converts signed 64-bit words directly to binary32 and binary64 and truncates representable binary64 values to signed 64-bit words |
 | `VTK-64` | `build` | Verdant rounds binary64 and signed I64 directly to binary32 at round-to-odd and truncates representable binary64 values to signed I32 |
 | `VE-81` | `build` | Verdant enforces sub-1145-line hand-written Rust modularity, sub-850-line shipped JS modularity, sub-1400-line Observatory contract scripts, 984-permille Observer self-refinement health, and at least 615 uorust MIR-lifted functions |
+| `VE-82` | `build` | Verdant hosts a Git repository's complete history in VerdantVcs as one re-hashed version 2 pack with its branches, tags and pull request heads, keeps every merge parent, recovers it from any 4 of 8 Stitch shards against its pinned SHA-256, reads any path at any commit without a Git process, and writes it back as a bare repository with every object id unchanged |
 | `VTK-65` | `build` | Verdant decodes affine and grouped signed activation blocks into strided binary32 lanes |
 | `VTK-66` | `build` | Verdant multiplies binary64 words with a single nearest-even rounding |
 | `VTK-67` | `build` | Verdant adds subtracts and multiplies raw words modulo two to the sixty-fourth power |
@@ -213,6 +214,7 @@ An authority is cited, never re-derived, and never gated on: what it states is n
 | `GGML-TENSOR-CPU` | https://github.com/ggml-org/llama.cpp/tree/9a080f44b503c64f66c84a6274b9d9ee5d5b09d5/ggml/src | `VTK-01`, `VTK-02`, `VTK-03`, `VTK-04`, `VTK-05`, `VTK-06`, `VTK-11`, `VTK-12`, `VTK-13`, `VTK-14`, `VTK-65`, `VTK-16`, `VTK-17`, `VTK-18`, `VTK-19`, `VTK-20`, `VTK-21`, `VTK-22`, `VTK-23`, `VTK-24` |
 | `ARM-SCALAR-LOGF` | https://github.com/ARM-software/optimized-routines/tree/90f7e628875789235c1d97c3e2a738b9448c5424/math | `VTK-68` |
 | `ARM-SCALAR-SINF` | https://github.com/ARM-software/optimized-routines/tree/90f7e628875789235c1d97c3e2a738b9448c5424/math | `VTK-70` |
+| `AUTH-GIT-OBJECT-FORMAT` | Git 2.43.0 Documentation: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1) (https://github.com/git/git/tree/v2.43.0/Documentation) | `VE-82` |
 
 ## Claims that are not conformance IDs
 

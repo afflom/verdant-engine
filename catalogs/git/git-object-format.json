@@ -1,0 +1,56 @@
+{
+  "spec": "verdant/imported-authority-catalog/1",
+  "authorityId": "AUTH-GIT-OBJECT-FORMAT",
+  "standard": "Git object, pack and repository formats as documented in Git 2.43.0: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1)",
+  "source": "https://github.com/git/git/tree/v2.43.0/Documentation",
+  "license": "GPL-2.0-only (documentation cited, not copied)",
+  "objectId": {
+    "hash": "SHA-1",
+    "preimage": "<type> SP <decimal byte size> NUL <payload>",
+    "types": ["blob", "tree", "commit", "tag"],
+    "knownIds": {
+      "emptyBlob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "emptyTree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+    }
+  },
+  "commit": {
+    "headers": ["tree", "parent", "author", "committer", "encoding", "gpgsig", "mergetag"],
+    "treeCount": "exactly one",
+    "parentCount": "zero or more; two or more is a merge"
+  },
+  "tag": { "targetHeader": "object" },
+  "tree": {
+    "entry": "<octal mode> SP <name> NUL <raw object id>",
+    "modes": {
+      "40000": "tree",
+      "100644": "regular file",
+      "100755": "executable file",
+      "120000": "symbolic link",
+      "160000": "gitlink (commit in another repository)"
+    }
+  },
+  "pack": {
+    "signature": "PACK",
+    "version": 2,
+    "header": "signature, 4-byte big-endian version, 4-byte big-endian object count",
+    "entryTypes": { "1": "commit", "2": "tree", "3": "blob", "4": "tag", "6": "ofs-delta", "7": "ref-delta" },
+    "entrySize": "type in bits 4-6 of the first byte, size in its low 4 bits then 7 bits per continuation byte, little-endian",
+    "ofsDeltaOffset": "big-endian 7-bit groups, each continuation adding one before shifting",
+    "delta": "source size and target size as little-endian 7-bit varints, then copy (high bit set: offset bytes by bits 0-3, size bytes by bits 4-6, size 0 means 65536) and insert (1-127 literal bytes) instructions; opcode 0 is reserved",
+    "trailer": "SHA-1 of every preceding byte"
+  },
+  "packIndexV2": {
+    "magic": "ff744f63",
+    "version": 2,
+    "layout": "256 big-endian cumulative fan-out counts, sorted object ids, CRC-32 of each packed entry, 31-bit offsets whose high bit selects an entry in a following 64-bit offset table, pack checksum, index checksum"
+  },
+  "repository": {
+    "bare": ["HEAD", "config", "objects/pack", "packed-refs", "refs/heads", "refs/tags"],
+    "packedRefsHeader": "# pack-refs with: peeled fully-peeled sorted ",
+    "peeledLine": "^<object id> after an annotated tag's line"
+  },
+  "refs": {
+    "kept": ["refs/heads/*", "refs/tags/*", "refs/pull/<number>/head"],
+    "pullRequestHeads": "GitHub publishes each pull request's head as refs/pull/<number>/head; a squash merge leaves that head reachable only from it"
+  }
+}

@@ -27,6 +27,10 @@ use sha1::{Digest, Sha1};
 use crate::digest::sha256_hex;
 use crate::error::StitchCustodyError;
 
+/// `AUTH-GIT-OBJECT-FORMAT` catalog bytes, locked by `model/authorities.toml`.
+pub const LOCKED_GIT_OBJECT_FORMAT_JSON: &str =
+    include_str!("../../../catalogs/git/git-object-format.json");
+
 /// The four Git object types (gitformat-loose(5)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,7 +92,11 @@ struct PackEntry {
     kind: GitObjectKind,
 }
 
-type PackIndex = (BTreeMap<String, PackEntry>, BTreeMap<String, Vec<String>>, GitClosureReport);
+type PackIndex = (
+    BTreeMap<String, PackEntry>,
+    BTreeMap<String, Vec<String>>,
+    GitClosureReport,
+);
 
 fn refuse(detail: String) -> StitchCustodyError {
     StitchCustodyError::PayloadDigestMismatch { detail }
@@ -196,7 +204,10 @@ fn inflate_at(pack: &[u8], at: usize, size: usize) -> Result<(Vec<u8>, usize), S
     z.read_to_end(&mut out)
         .map_err(|e| refuse(format!("pack entry at {at} does not inflate: {e}")))?;
     if out.len() != size {
-        return Err(refuse(format!("pack entry at {at} inflates to {} bytes, not {size}", out.len())));
+        return Err(refuse(format!(
+            "pack entry at {at} inflates to {} bytes, not {size}",
+            out.len()
+        )));
     }
     let consumed = usize::try_from(z.total_in()).map_err(|_| truncated())?;
     Ok((out, at + consumed))
@@ -207,7 +218,9 @@ fn delta_varint(d: &[u8], i: &mut usize) -> Result<usize, StitchCustodyError> {
     let mut v = 0usize;
     let mut shift = 0usize;
     loop {
-        let b = *d.get(*i).ok_or_else(|| refuse("delta header is truncated".to_string()))?;
+        let b = *d
+            .get(*i)
+            .ok_or_else(|| refuse("delta header is truncated".to_string()))?;
         *i += 1;
         v |= usize::from(b & SEVEN_BITS) << shift;
         shift += SEVEN;
@@ -224,7 +237,10 @@ fn apply_delta(base: &[u8], delta: &[u8]) -> Result<Vec<u8>, StitchCustodyError>
     let src = delta_varint(delta, &mut i)?;
     let dst = delta_varint(delta, &mut i)?;
     if src != base.len() {
-        return Err(refuse(format!("delta wants a {src}-byte base, has {}", base.len())));
+        return Err(refuse(format!(
+            "delta wants a {src}-byte base, has {}",
+            base.len()
+        )));
     }
     let mut out = Vec::with_capacity(dst);
     while i < delta.len() {
@@ -235,30 +251,42 @@ fn apply_delta(base: &[u8], delta: &[u8]) -> Result<Vec<u8>, StitchCustodyError>
             let mut len = 0usize;
             for bit in 0..FOUR {
                 if op & (1 << bit) != 0 {
-                    off |= usize::from(*delta.get(i).ok_or_else(|| bad("copy is truncated"))?) << (bit * EIGHT);
+                    off |= usize::from(*delta.get(i).ok_or_else(|| bad("copy is truncated"))?)
+                        << (bit * EIGHT);
                     i += 1;
                 }
             }
             for bit in 0..(TWO + 1) {
                 if op & (1 << (FOUR + bit)) != 0 {
-                    len |= usize::from(*delta.get(i).ok_or_else(|| bad("copy is truncated"))?) << (bit * EIGHT);
+                    len |= usize::from(*delta.get(i).ok_or_else(|| bad("copy is truncated"))?)
+                        << (bit * EIGHT);
                     i += 1;
                 }
             }
             if len == 0 {
                 len = 1 << (FOUR * FOUR);
             }
-            out.extend_from_slice(base.get(off..off + len).ok_or_else(|| bad("copies outside its base"))?);
+            out.extend_from_slice(
+                base.get(off..off + len)
+                    .ok_or_else(|| bad("copies outside its base"))?,
+            );
         } else if op != 0 {
             let n = usize::from(op);
-            out.extend_from_slice(delta.get(i..i + n).ok_or_else(|| bad("insert is truncated"))?);
+            out.extend_from_slice(
+                delta
+                    .get(i..i + n)
+                    .ok_or_else(|| bad("insert is truncated"))?,
+            );
             i += n;
         } else {
             return Err(bad("has the reserved opcode 0"));
         }
     }
     if out.len() != dst {
-        return Err(refuse(format!("delta made {} bytes, promised {dst}", out.len())));
+        return Err(refuse(format!(
+            "delta made {} bytes, promised {dst}",
+            out.len()
+        )));
     }
     Ok(out)
 }
@@ -326,7 +354,13 @@ fn entry_head(pack: &[u8], at: usize) -> Result<EntryHead, StitchCustodyError> {
         }
         RawKind::Whole(_) => {}
     }
-    Ok(EntryHead { kind, size, base_offset, base_id, data: i })
+    Ok(EntryHead {
+        kind,
+        size,
+        base_offset,
+        base_id,
+        data: i,
+    })
 }
 
 impl VerdantGitHistory {
@@ -334,7 +368,11 @@ impl VerdantGitHistory {
     /// (`git for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags refs/pull`,
     /// keeping branches, tags and pull request heads `refs/pull/<n>/head`, whose commits a merge
     /// may have squashed away) and the ref `HEAD` names, and refuses unless every object re-hashes and every ref's history is complete.
-    pub fn import(pack: Vec<u8>, for_each_ref: &str, head: &str) -> Result<(Self, GitClosureReport), StitchCustodyError> {
+    pub fn import(
+        pack: Vec<u8>,
+        for_each_ref: &str,
+        head: &str,
+    ) -> Result<(Self, GitClosureReport), StitchCustodyError> {
         let mut refs = BTreeMap::new();
         for line in for_each_ref.lines().filter(|l| !l.trim().is_empty()) {
             let (id, name) = line
@@ -346,11 +384,17 @@ impl VerdantGitHistory {
                 .and_then(|r| r.strip_suffix("/head"))
                 .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
             if !name.starts_with("refs/heads/") && !name.starts_with("refs/tags/") && !pull_head {
-                return Err(refuse(format!("ref `{name}` is not a branch, tag or pull request head")));
+                return Err(refuse(format!(
+                    "ref `{name}` is not a branch, tag or pull request head"
+                )));
             }
             refs.insert(name.to_string(), id.to_string());
         }
-        let h = Self { pack, refs, head: head.trim().to_string() };
+        let h = Self {
+            pack,
+            refs,
+            head: head.trim().to_string(),
+        };
         let report = h.verify()?;
         Ok((h, report))
     }
@@ -379,7 +423,9 @@ impl VerdantGitHistory {
             at = end;
         }
         if at != trailer {
-            return Err(refuse("pack has bytes between its last entry and its trailer".to_string()));
+            return Err(refuse(
+                "pack has bytes between its last entry and its trailer".to_string(),
+            ));
         }
         let mut uses: HashMap<usize, usize> = HashMap::new();
         for (_, _, eh) in &heads {
@@ -398,10 +444,9 @@ impl VerdantGitHistory {
                 RawKind::OfsDelta | RawKind::RefDelta => {
                     let (bk, base) = match (eh.base_offset, &eh.base_id) {
                         (Some(b), _) => {
-                            let hit = cache
-                                .get(&b)
-                                .cloned()
-                                .ok_or_else(|| refuse(format!("delta at {offset} has no base at {b}")))?;
+                            let hit = cache.get(&b).cloned().ok_or_else(|| {
+                                refuse(format!("delta at {offset} has no base at {b}"))
+                            })?;
                             if let Some(n) = uses.get_mut(&b) {
                                 *n -= 1;
                                 if *n == 0 {
@@ -455,7 +500,11 @@ impl VerdantGitHistory {
     }
 
     /// Reads one object by id, resolving its delta chain from the pack.
-    fn object_from(&self, entries: &BTreeMap<String, PackEntry>, id: &str) -> Result<(GitObjectKind, Vec<u8>), StitchCustodyError> {
+    fn object_from(
+        &self,
+        entries: &BTreeMap<String, PackEntry>,
+        id: &str,
+    ) -> Result<(GitObjectKind, Vec<u8>), StitchCustodyError> {
         let e = entries
             .get(id)
             .ok_or_else(|| refuse(format!("object {id} is not in the history")))?;
@@ -476,10 +525,14 @@ impl VerdantGitHistory {
                     chain.push(raw);
                     at = match (eh.base_offset, eh.base_id) {
                         (Some(b), _) => b,
-                        (None, Some(bid)) => entries
-                            .get(&bid)
-                            .ok_or_else(|| refuse(format!("delta base {bid} is not in the history")))?
-                            .offset,
+                        (None, Some(bid)) => {
+                            entries
+                                .get(&bid)
+                                .ok_or_else(|| {
+                                    refuse(format!("delta base {bid} is not in the history"))
+                                })?
+                                .offset
+                        }
                         _ => return Err(refuse("delta without a base".to_string())),
                     };
                 }
@@ -492,9 +545,14 @@ impl VerdantGitHistory {
         Ok(self.verified()?.1)
     }
 
-    fn verified(&self) -> Result<(BTreeMap<String, PackEntry>, GitClosureReport), StitchCustodyError> {
+    fn verified(
+        &self,
+    ) -> Result<(BTreeMap<String, PackEntry>, GitClosureReport), StitchCustodyError> {
         if !self.refs.contains_key(&self.head) {
-            return Err(refuse(format!("HEAD names `{}`, which is not a ref of this history", self.head)));
+            return Err(refuse(format!(
+                "HEAD names `{}`, which is not a ref of this history",
+                self.head
+            )));
         }
         let (entries, links, mut report) = self.index()?;
         let mut seen = BTreeSet::new();
@@ -526,7 +584,12 @@ impl VerdantGitHistory {
 
     /// Extracts the files under `prefix` of commit `commit` into `out`, read straight from the
     /// hosted pack (a sparse checkout with no Git process). Returns the number of files written.
-    pub fn extract(&self, commit: &str, prefix: &str, out: &std::path::Path) -> Result<usize, StitchCustodyError> {
+    pub fn extract(
+        &self,
+        commit: &str,
+        prefix: &str,
+        out: &std::path::Path,
+    ) -> Result<usize, StitchCustodyError> {
         let (entries, _) = self.verified()?;
         let (kind, c) = self.object_from(&entries, commit)?;
         if kind != GitObjectKind::Commit {
@@ -542,12 +605,18 @@ impl VerdantGitHistory {
         while let Some((tid, path)) = stack.pop() {
             let (_, t) = self.object_from(&entries, &tid)?;
             for (mode, name, id) in parse_tree(&t)? {
-                let name = String::from_utf8(name).map_err(|_| refuse("tree entry name is not UTF-8".to_string()))?;
+                let name = String::from_utf8(name)
+                    .map_err(|_| refuse("tree entry name is not UTF-8".to_string()))?;
                 if name.contains('/') || name == ".." || name == "." || name == ".git" {
                     return Err(refuse(format!("unsafe tree entry name `{name}`")));
                 }
-                let full = if path.is_empty() { name } else { format!("{path}/{name}") };
-                let inside = prefix.is_empty() || full == prefix || full.starts_with(&format!("{prefix}/"));
+                let full = if path.is_empty() {
+                    name
+                } else {
+                    format!("{path}/{name}")
+                };
+                let inside =
+                    prefix.is_empty() || full == prefix || full.starts_with(&format!("{prefix}/"));
                 let above = prefix.starts_with(&format!("{full}/"));
                 if mode == "40000" {
                     if inside || above {
@@ -578,13 +647,26 @@ impl VerdantGitHistory {
 
     /// Writes the history into `git_dir` as a bare repository: the same pack, its version 2
     /// `.idx`, `packed-refs` and `HEAD`. Every object id written equals the imported id.
-    pub fn write_bare_repository(&self, git_dir: &std::path::Path) -> Result<usize, StitchCustodyError> {
+    pub fn write_bare_repository(
+        &self,
+        git_dir: &std::path::Path,
+    ) -> Result<usize, StitchCustodyError> {
         let (entries, _) = self.verified()?;
         let io = |e: std::io::Error| refuse(format!("write {}: {e}", git_dir.display()));
-        for sub in ["objects/info", "objects/pack", "refs/heads", "refs/tags", "info"] {
+        for sub in [
+            "objects/info",
+            "objects/pack",
+            "refs/heads",
+            "refs/tags",
+            "info",
+        ] {
             std::fs::create_dir_all(git_dir.join(sub)).map_err(io)?;
         }
-        std::fs::write(git_dir.join("config"), "[core]\n\trepositoryformatversion = 0\n\tbare = true\n").map_err(io)?;
+        std::fs::write(
+            git_dir.join("config"),
+            "[core]\n\trepositoryformatversion = 0\n\tbare = true\n",
+        )
+        .map_err(io)?;
         std::fs::write(git_dir.join("HEAD"), format!("ref: {}\n", self.head)).map_err(io)?;
         let trailer = &self.pack[self.pack.len() - id_len()..];
         let name = hex(trailer);
@@ -596,7 +678,7 @@ impl VerdantGitHistory {
         let ids: Vec<(Vec<u8>, &PackEntry)> = entries
             .iter()
             .map(|(id, e)| unhex(id).map(|b| (b, e)))
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<_>, StitchCustodyError>>()?;
         let mut fan = vec![0u32; 1usize << EIGHT];
         for (b, _) in &ids {
             for slot in fan.iter_mut().skip(usize::from(b[0])) {
@@ -656,7 +738,8 @@ impl VerdantGitHistory {
     pub fn encode_capsule(&self) -> Result<Vec<u8>, StitchCustodyError> {
         let meta = serde_json::to_vec(&serde_json::json!({ "head": self.head, "refs": self.refs }))
             .map_err(|e| refuse(format!("serialize history metadata: {e}")))?;
-        let mut out = Vec::with_capacity(CAPSULE_MAGIC.len() + EIGHT + meta.len() + self.pack.len());
+        let mut out =
+            Vec::with_capacity(CAPSULE_MAGIC.len() + EIGHT + meta.len() + self.pack.len());
         out.extend_from_slice(CAPSULE_MAGIC);
         out.extend_from_slice(&u64::try_from(meta.len()).unwrap_or(0).to_be_bytes());
         out.extend_from_slice(&meta);
@@ -674,12 +757,22 @@ impl VerdantGitHistory {
         lb.copy_from_slice(&bytes[m..m + EIGHT]);
         let len = usize::try_from(u64::from_be_bytes(lb)).map_err(|_| truncated())?;
         let meta_end = m + EIGHT + len;
-        let meta: serde_json::Value = serde_json::from_slice(bytes.get(m + EIGHT..meta_end).ok_or_else(truncated)?)
-            .map_err(|e| refuse(format!("parse history metadata: {e}")))?;
-        let refs: BTreeMap<String, String> = serde_json::from_value(meta.get("refs").cloned().unwrap_or_default())
-            .map_err(|e| refuse(format!("parse history refs: {e}")))?;
-        let head = meta.get("head").and_then(|h| h.as_str()).unwrap_or_default().to_string();
-        let h = Self { pack: bytes[meta_end..].to_vec(), refs, head };
+        let meta: serde_json::Value =
+            serde_json::from_slice(bytes.get(m + EIGHT..meta_end).ok_or_else(truncated)?)
+                .map_err(|e| refuse(format!("parse history metadata: {e}")))?;
+        let refs: BTreeMap<String, String> =
+            serde_json::from_value(meta.get("refs").cloned().unwrap_or_default())
+                .map_err(|e| refuse(format!("parse history refs: {e}")))?;
+        let head = meta
+            .get("head")
+            .and_then(|h| h.as_str())
+            .unwrap_or_default()
+            .to_string();
+        let h = Self {
+            pack: bytes[meta_end..].to_vec(),
+            refs,
+            head,
+        };
         let report = h.verify()?;
         Ok((h, report))
     }
@@ -741,7 +834,11 @@ impl VerdantGitHistory {
     ) -> Result<(Vec<crate::network::StitchRsShard>, GitHostingPin), StitchCustodyError> {
         let closure = self.verify()?;
         let capsule = self.encode_capsule()?;
-        let shards = crate::network::ReedSolomonStitchCodec::shard_k_of_n(&capsule, data_shards_k, total_shards_n)?;
+        let shards = crate::network::ReedSolomonStitchCodec::shard_k_of_n(
+            &capsule,
+            data_shards_k,
+            total_shards_n,
+        )?;
         let pin = GitHostingPin {
             spec: "verdant/git-history-pin/1".to_string(),
             repository: repository.to_string(),
@@ -749,7 +846,10 @@ impl VerdantGitHistory {
             capsule_byte_len: capsule.len(),
             data_shards_k,
             total_shards_n,
-            shard_files: shards.iter().map(|s| format!("shard-{}.stch", s.index)).collect(),
+            shard_files: shards
+                .iter()
+                .map(|s| format!("shard-{}.stch", s.index))
+                .collect(),
             head: self.head.clone(),
             refs: self.refs.clone(),
             closure,
@@ -758,17 +858,49 @@ impl VerdantGitHistory {
         Ok((shards, pin))
     }
 
+    /// Hosts the history with the fewest data shards (at least 4) that keep every shard at or
+    /// below `max_shard_bytes`, and twice as many shards in total, so any half of them recover it.
+    pub fn host_bounded(
+        &self,
+        repository: &str,
+        max_shard_bytes: usize,
+        stitch_relays: Vec<String>,
+    ) -> Result<(Vec<crate::network::StitchRsShard>, GitHostingPin), StitchCustodyError> {
+        let capsule_len = self.encode_capsule()?.len();
+        let k = capsule_len.div_ceil(max_shard_bytes.max(1)).max(FOUR);
+        let n = k * TWO;
+        let k8 = u8::try_from(k).map_err(|_| {
+            refuse(format!(
+                "history needs {k} data shards, more than a pin can name"
+            ))
+        })?;
+        let n8 = u8::try_from(n).map_err(|_| {
+            refuse(format!(
+                "history needs {n} shards, more than a pin can name"
+            ))
+        })?;
+        self.host(repository, k8, n8, stitch_relays)
+    }
+
     /// Recovers a hosted history from any `k` of its shards and refuses it unless the capsule
     /// re-hashes to the pin, every object re-hashes, and refs and closure equal the pin's.
-    pub fn recover(shards: &[crate::network::StitchRsShard], pin: &GitHostingPin) -> Result<Self, StitchCustodyError> {
+    pub fn recover(
+        shards: &[crate::network::StitchRsShard],
+        pin: &GitHostingPin,
+    ) -> Result<Self, StitchCustodyError> {
         let capsule = crate::network::ReedSolomonStitchCodec::recover_k_of_n(shards)?;
         let got = sha256_hex(&capsule);
         if got != pin.capsule_kappa {
-            return Err(refuse(format!("recovered capsule {got} is not the pinned {}", pin.capsule_kappa)));
+            return Err(refuse(format!(
+                "recovered capsule {got} is not the pinned {}",
+                pin.capsule_kappa
+            )));
         }
         let (h, closure) = Self::decode_capsule(&capsule)?;
         if h.refs != pin.refs || h.head != pin.head || closure != pin.closure {
-            return Err(refuse("recovered refs or closure differ from the pin".to_string()));
+            return Err(refuse(
+                "recovered refs or closure differ from the pin".to_string(),
+            ));
         }
         Ok(h)
     }
@@ -781,13 +913,27 @@ mod tests {
 
     #[test]
     fn empty_blob_and_tree_ids_match_git() {
-        assert_eq!(git_object_id(GitObjectKind::Blob, b""), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
-        assert_eq!(git_object_id(GitObjectKind::Tree, b""), "4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+        assert_eq!(
+            git_object_id(GitObjectKind::Blob, b""),
+            "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        );
+        assert_eq!(
+            git_object_id(GitObjectKind::Tree, b""),
+            "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+        );
     }
 
     fn git(dir: &std::path::Path, args: &[&str]) -> Vec<u8> {
-        let o = Command::new("git").current_dir(dir).args(args).output().expect("git");
-        assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        let o = Command::new("git")
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .expect("git");
+        assert!(
+            o.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
         o.stdout
     }
 
@@ -811,9 +957,22 @@ mod tests {
         git(p, &["commit", "-qm", "two"]);
         git(p, &["merge", "-q", "--no-edit", "side"]);
         git(p, &["tag", "-am", "v1", "v1"]);
-        let refs = String::from_utf8(git(p, &["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/tags"])).unwrap();
+        let refs = String::from_utf8(git(
+            p,
+            &[
+                "for-each-ref",
+                "--format=%(objectname) %(refname)",
+                "refs/heads",
+                "refs/tags",
+            ],
+        ))
+        .unwrap();
         let list = git(p, &["rev-list", "--objects", "--all"]);
-        let ids: String = String::from_utf8(list).unwrap().lines().map(|l| format!("{}\n", l.split(' ').next().unwrap())).collect();
+        let ids: String = String::from_utf8(list)
+            .unwrap()
+            .lines()
+            .map(|l| format!("{}\n", l.split(' ').next().unwrap()))
+            .collect();
         let mut child = Command::new("git")
             .current_dir(p)
             .args(["pack-objects", "--stdout", "--delta-base-offset", "-q"])
@@ -822,7 +981,12 @@ mod tests {
             .spawn()
             .unwrap();
         use std::io::Write;
-        child.stdin.take().unwrap().write_all(ids.as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(ids.as_bytes())
+            .unwrap();
         let pack = child.wait_with_output().unwrap().stdout;
         let (h, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").unwrap();
         (d, h)
@@ -834,7 +998,11 @@ mod tests {
             pub fn new() -> Self {
                 use std::sync::atomic::{AtomicUsize, Ordering};
                 static N: AtomicUsize = AtomicUsize::new(0);
-                let p = std::env::temp_dir().join(format!("vgit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+                let p = std::env::temp_dir().join(format!(
+                    "vgit-{}-{}",
+                    std::process::id(),
+                    N.fetch_add(1, Ordering::SeqCst)
+                ));
                 std::fs::create_dir_all(&p).unwrap();
                 Self(p)
             }
@@ -854,7 +1022,10 @@ mod tests {
         let (_d, h) = sample();
         let r = h.verify().unwrap();
         assert_eq!((r.commits, r.merge_commits, r.refs), (4, 1, 3));
-        assert_eq!(h.commit_parents(&h.refs["refs/heads/main"]).unwrap().len(), 2);
+        assert_eq!(
+            h.commit_parents(&h.refs["refs/heads/main"]).unwrap().len(),
+            2
+        );
     }
 
     #[test]
@@ -863,17 +1034,33 @@ mod tests {
         let out = tempdir::Dir::new();
         h.write_bare_repository(out.path()).unwrap();
         git(out.path(), &["fsck", "--full", "--strict"]);
-        let a = git(src.path(), &["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/tags"]);
-        let b = git(out.path(), &["for-each-ref", "--format=%(objectname) %(refname)"]);
+        let a = git(
+            src.path(),
+            &[
+                "for-each-ref",
+                "--format=%(objectname) %(refname)",
+                "refs/heads",
+                "refs/tags",
+            ],
+        );
+        let b = git(
+            out.path(),
+            &["for-each-ref", "--format=%(objectname) %(refname)"],
+        );
         assert_eq!(a, b);
-        assert_eq!(git(src.path(), &["rev-list", "--all"]), git(out.path(), &["rev-list", "--all"]));
+        assert_eq!(
+            git(src.path(), &["rev-list", "--all"]),
+            git(out.path(), &["rev-list", "--all"])
+        );
     }
 
     #[test]
     fn sparse_extract_reads_one_directory() {
         let (_d, h) = sample();
         let out = tempdir::Dir::new();
-        let n = h.extract(&h.refs["refs/heads/main"], "b.txt", out.path()).unwrap();
+        let n = h
+            .extract(&h.refs["refs/heads/main"], "b.txt", out.path())
+            .unwrap();
         assert_eq!(n, 1);
         assert_eq!(std::fs::read(out.path().join("b.txt")).unwrap(), b"b\n");
     }

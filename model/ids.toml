@@ -976,6 +976,12 @@ suite = "engine"
 statement = "Verdant enforces sub-1145-line hand-written Rust modularity, sub-850-line shipped JS modularity, sub-1400-line Observatory contract scripts, 984-permille Observer self-refinement health, and at least 615 uorust MIR-lifted functions"
 
 [[id]]
+id = "VE-82"
+level = "build"
+suite = "engine"
+statement = "Verdant hosts a Git repository's complete history in VerdantVcs as one re-hashed version 2 pack with its branches, tags and pull request heads, keeps every merge parent, recovers it from any 4 of 8 Stitch shards against its pinned SHA-256, reads any path at any commit without a Git process, and writes it back as a bare repository with every object id unchanged"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"
