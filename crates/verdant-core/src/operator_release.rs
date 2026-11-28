@@ -56,6 +56,15 @@ impl VerdantOperatorChannel {
                 channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
                 detail: format!("VerdantVcs release commit failed: {e}"),
             })?;
+        let shards_dir = out_dir.join("shards");
+        Self::pack_service_prisms(
+            version,
+            release_epoch,
+            &commit.commit_kappa,
+            &seal.seal_root_sha256_hex,
+            &mut files,
+            &shards_dir,
+        )?;
         let capsule = VerdantReleaseCapsule::pack_from_files(
             version,
             release_epoch,
@@ -99,7 +108,6 @@ impl VerdantOperatorChannel {
                 detail: format!("4-of-8 Stitch sharding failed: {e}"),
             })?;
 
-        let shards_dir = out_dir.join("shards");
         std::fs::create_dir_all(&shards_dir).map_err(|e| {
             ObserverModelError::CommunicationEnvelopeRejected {
                 channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),

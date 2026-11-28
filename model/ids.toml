@@ -988,6 +988,12 @@ suite = "engine"
 statement = "A browser holds Verdant kernel shards: it imports a verdant/git-history-pin/2 pin and its STCH2 shards dropped in as files, keeps each in OPFS only when its header, payload SHA-256 and capsule kappa match the pin, rebuilds the capsule from the data shards against its pinned SHA-256, reloads and re-checks them when reopened, and serves and fetches them over a WebRTC data channel in messages of at most 16 KiB, refusing tampered, unpinned and corrupted peer shards"
 
 [[id]]
+id = "VE-84"
+level = "build"
+suite = "engine"
+statement = "The release capsule every subscriber hosts is the kernel Prism alone: the Observer, its organs, Stitch and the frame. Studio, catalogs, demo and docs are each packed and sharded as their own Prism under shards/<part>/, the kernel capsule carries each one's pin at generated/service-pins.json, and the frame rebuilds a requested service from its shards only when it matches the pin the kernel carries, refusing a corrupted service shard"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

@@ -2,23 +2,23 @@
   "spec": "verdant/frame-pin/1",
   "releaseVersion": "2.22.4",
   "releaseEpoch": 38,
-  "releaseKappaHex": "ff9222b56ba5683245c1ebb24d74abba65332b850c6eefdb575d5c46e70587cf",
+  "releaseKappaHex": "d6d2358a50b483a4ceeeb7d64a7db68005ca15ca123aca93fa6aaa909fe5c10d",
   "prevKappaHex": "genesis",
-  "vcsCommitKappa": "60dbfd27e91f68b6a6b70daf6b3b18f1587d3ee2d4ba5e97584b943c4c0ebf54",
-  "immutabilitySealSha256": "1d994150306e2760dc3d653cde2bf17c4c8f06330702cfa315566428009b4613",
+  "vcsCommitKappa": "fc9b038969b5c342838dfcef5370326d7b12134c4b60a9a489f605a36691e967",
+  "immutabilitySealSha256": "0a6abb764987289e321f9b63050f5e7097161bcd0fe11f093c595fe42bc74efb",
   "defaultStitchUri": "stitch://verdant/studio",
   "dataShardsK": 4,
   "totalShardsN": 8,
-  "capsuleByteLen": 917169,
+  "capsuleByteLen": 818115,
   "pointer": {
     "stitchUri": "stitch://verdant/studio",
     "releaseEpoch": 38,
     "prevKappaHex": "genesis",
-    "targetKappaHex": "ff9222b56ba5683245c1ebb24d74abba65332b850c6eefdb575d5c46e70587cf",
+    "targetKappaHex": "d6d2358a50b483a4ceeeb7d64a7db68005ca15ca123aca93fa6aaa909fe5c10d",
     "minQuorum": 2,
     "quorumSignatures": {
-      "prism:verdant-observer-executive": "23ac1fad259778e09af0c4b0d8ce525452b2e27547a8b97ab2d04ac8d48fc8a5",
-      "prism:verdant-release-bot": "607776164547d98ed3a79cd9c552ba53e4b9d30608281e51dd1792be4cfea0d3"
+      "prism:verdant-observer-executive": "ea90f91d513d7dae8a4b1c2b821c82ee31d4f3fc7cad0f27f62974391c5a0bb1",
+      "prism:verdant-release-bot": "27c6fccd298cec41389f0a1ecb701d0583af76fcc9e89cf245944e8989a1506c"
     }
   },
   "stitchRelays": [

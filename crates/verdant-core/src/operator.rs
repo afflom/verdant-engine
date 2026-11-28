@@ -1023,3 +1023,8 @@ impl VerdantOperatorChannel {
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "operator_seal.rs"]
 mod operator_seal;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "operator_services.rs"]
+mod operator_services;
+#[cfg(not(target_arch = "wasm32"))]
+pub use operator_services::{ServicePrismPin, SERVICE_PINS_PATH, SERVICE_PRISM_PARTS};

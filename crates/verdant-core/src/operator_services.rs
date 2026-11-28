@@ -1,0 +1,143 @@
+//! The kernel Prism and its service Prisms (`operator_services.rs`, `VE-84`).
+//!
+//! The release capsule every subscriber hosts is the kernel: the Observer, its organs, Stitch and
+//! the frame. Each service part is a Prism of its own, packed and sharded apart from the kernel, so
+//! a person holds only the services they use. The kernel capsule carries every service's pin at
+//! [`SERVICE_PINS_PATH`], so a service is trusted because the kernel names it.
+
+use super::*;
+
+/// Service parts packed as their own Prisms (`<part>/` in the distilled site tree).
+pub const SERVICE_PRISM_PARTS: &[&str] = &["studio", "catalogs", "demo", "docs"];
+
+/// Kernel-capsule path of the service pins, keyed by part.
+pub const SERVICE_PINS_PATH: &str = "generated/service-pins.json";
+
+/// One service Prism's pin, carried inside the kernel capsule.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServicePrismPin {
+    /// Verdant name of the service (`stitch://verdant/<part>`).
+    pub name: String,
+    /// SHA-256 of the service capsule.
+    pub capsule_kappa: String,
+    /// Byte length of the service capsule.
+    pub capsule_byte_len: usize,
+    /// Reed-Solomon data shards needed to rebuild it.
+    pub data_shards_k: u8,
+    /// Total shards written.
+    pub total_shards_n: u8,
+    /// Shard files, relative to the release `shards/` directory.
+    pub shard_files: Vec<String>,
+}
+
+fn refused(detail: String) -> ObserverModelError {
+    ObserverModelError::CommunicationEnvelopeRejected {
+        channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
+        detail,
+    }
+}
+
+impl VerdantOperatorChannel {
+    /// Moves each service part out of `files`, packs it as its own capsule, writes its shards to
+    /// `shards/<part>/`, and records its pin in `files` at [`SERVICE_PINS_PATH`].
+    pub(super) fn pack_service_prisms(
+        version: &str,
+        release_epoch: u64,
+        vcs_commit_kappa: &str,
+        seal_sha256: &str,
+        files: &mut BTreeMap<String, Vec<u8>>,
+        shards_dir: &Path,
+    ) -> Result<BTreeMap<String, ServicePrismPin>, ObserverModelError> {
+        let (k, n) = default_release_rs_geometry();
+        let mut pins = BTreeMap::new();
+        for part in SERVICE_PRISM_PARTS {
+            let prefix = format!("{part}/");
+            let part_files: BTreeMap<String, Vec<u8>> = files
+                .iter()
+                .filter(|(p, _)| p.starts_with(&prefix))
+                .map(|(p, b)| (p.clone(), b.clone()))
+                .collect();
+            if part_files.is_empty() {
+                continue;
+            }
+            files.retain(|p, _| !p.starts_with(&prefix));
+            let capsule = VerdantReleaseCapsule::pack_from_files(
+                version,
+                release_epoch,
+                vcs_commit_kappa,
+                seal_sha256,
+                &format!("{part}/index.html"),
+                &part_files,
+            )
+            .map_err(|e| refused(format!("pack service Prism `{part}`: {e}")))?;
+            let shards = ReedSolomonStitchCodec::shard_k_of_n(&capsule.holo_bytes, k, n)
+                .map_err(|e| refused(format!("shard service Prism `{part}`: {e}")))?;
+            let dir = shards_dir.join(part);
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| refused(format!("create shards/{part}: {e}")))?;
+            let mut shard_files = Vec::with_capacity(shards.len());
+            for shard in &shards {
+                let name = format!("shard-{}.stch", shard.index);
+                std::fs::write(dir.join(&name), shard.to_binary_stch2())
+                    .map_err(|e| refused(format!("write shards/{part}/{name}: {e}")))?;
+                shard_files.push(format!("{part}/{name}"));
+            }
+            pins.insert(
+                part.to_string(),
+                ServicePrismPin {
+                    name: format!("stitch://verdant/{part}"),
+                    capsule_kappa: capsule.capsule_sha256_hex.clone(),
+                    capsule_byte_len: capsule.holo_bytes.len(),
+                    data_shards_k: k,
+                    total_shards_n: n,
+                    shard_files,
+                },
+            );
+        }
+        let json = serde_json::to_vec(&pins)
+            .map_err(|e| refused(format!("serialize service pins: {e}")))?;
+        files.insert(SERVICE_PINS_PATH.to_string(), json);
+        Ok(pins)
+    }
+
+    /// Rebuilds every service Prism the kernel names from its parity shards alone and checks it
+    /// against the kernel's pin. Returns how many services verified.
+    pub(super) fn verify_service_prisms(
+        kernel: &VerdantReleaseCapsule,
+        shards_dir: &Path,
+    ) -> Result<usize, ObserverModelError> {
+        let Some(raw) = kernel.payloads.get(SERVICE_PINS_PATH) else {
+            return Ok(0);
+        };
+        let pins: BTreeMap<String, ServicePrismPin> = serde_json::from_slice(raw)
+            .map_err(|e| refused(format!("parse {SERVICE_PINS_PATH}: {e}")))?;
+        for (part, pin) in &pins {
+            let mut parity = Vec::new();
+            for f in pin.shard_files.iter().skip(usize::from(pin.data_shards_k)) {
+                let bytes = std::fs::read(shards_dir.join(f))
+                    .map_err(|e| refused(format!("read shards/{f}: {e}")))?;
+                parity.push(
+                    StitchRsShard::from_binary_stch2(&bytes)
+                        .map_err(|e| refused(format!("parse shards/{f}: {e}")))?,
+                );
+            }
+            let holo = ReedSolomonStitchCodec::recover_k_of_n(&parity)
+                .map_err(|e| refused(format!("recover service Prism `{part}`: {e}")))?;
+            let capsule = VerdantReleaseCapsule::verify_and_unpack(&holo)
+                .map_err(|e| refused(format!("verify service Prism `{part}`: {e}")))?;
+            if capsule.capsule_sha256_hex != pin.capsule_kappa
+                || capsule
+                    .manifest
+                    .files
+                    .iter()
+                    .any(|f| !f.path.starts_with(&format!("{part}/")))
+            {
+                return Err(refused(format!(
+                    "service Prism `{part}` differs from the pin the kernel carries"
+                )));
+            }
+        }
+        Ok(pins.len())
+    }
+}

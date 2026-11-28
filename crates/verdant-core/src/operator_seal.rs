@@ -974,8 +974,9 @@ impl VerdantOperatorChannel {
             channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
             detail: format!("release recovery failed: {e}"),
         })?;
+        let services = Self::verify_service_prisms(&capsule, &shards_dir)?;
         Ok(format!(
-            "RELEASE VERIFIED: version={} epoch={} files={} bytes={} survived_shards={}/{} kappa={}",
+            "RELEASE VERIFIED: version={} epoch={} files={} bytes={} survived_shards={}/{} kappa={} services={services}",
             capsule.manifest.version,
             capsule.manifest.release_epoch,
             capsule.manifest.files.len(),

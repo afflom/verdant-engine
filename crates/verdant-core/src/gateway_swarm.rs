@@ -108,6 +108,24 @@ pub fn execute_gateway_op(
                 std::fs::write(versioned_shards_out.join(fname), &raw)
                     .map_err(|e| make_err(format!("write versioned shard {fname}: {e}")))?;
             }
+            // Service Prisms (VE-84) shard under `shards/<part>/`; the kernel capsule pins them.
+            for part in crate::operator::SERVICE_PRISM_PARTS {
+                let Ok(rd) = std::fs::read_dir(release_dir.join("shards").join(part)) else {
+                    continue;
+                };
+                for out in [&shards_out, &versioned_shards_out] {
+                    std::fs::create_dir_all(out.join(part))
+                        .map_err(|e| make_err(format!("create shards/{part}: {e}")))?;
+                }
+                for entry in rd.filter_map(Result::ok) {
+                    let raw = std::fs::read(entry.path())
+                        .map_err(|e| make_err(format!("read service shard: {e}")))?;
+                    for out in [&shards_out, &versioned_shards_out] {
+                        std::fs::write(out.join(part).join(entry.file_name()), &raw)
+                            .map_err(|e| make_err(format!("write service shard: {e}")))?;
+                    }
+                }
+            }
 
             // Copy verified `.holo` capsule:
             let holo_name = format!("verdant-v{}.holo", pin.release_version);

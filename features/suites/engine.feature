@@ -928,6 +928,12 @@ Feature: engine
     When one browser imports the pin and every shard as dropped files, and a second browser holding only the pin fills itself from the first over a data channel
     Then every shard verifies against the pin, both browsers rebuild the capsule to its pinned SHA-256, no message exceeds 16 KiB, a reopened store reloads every shard, and a tampered shard, an unpinned shard and a corrupted peer shard are each refused
 
+  @VE-84 @build
+  Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
+    Given the distilled Verdant site with its studio, catalogs, demo and docs parts
+    When Verdant packs its release
+    Then the kernel capsule holds no service part, carries a pin for each of the four service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
+
   @VTK-65 @build
   Scenario: Verdant decodes affine and grouped signed activation blocks into strided binary32 lanes
     Given the original GGML affine and grouped eight-bit activation storage layouts

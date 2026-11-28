@@ -18,6 +18,7 @@ pub(crate) fn wasm_abi_lock() -> std::sync::MutexGuard<'static, ()> {
 
 mod core;
 mod governance;
+mod kernel_prism;
 mod tensor_primitives;
 mod vcs_git;
 mod world;
