@@ -113,6 +113,9 @@ const storedTheme = () => {
 
 // Where the frame is published, and its theme module beside it.
 const FRAME_HOST = "https://uor-foundation.github.io/template/frame/";
+// A frame published beside its page names its host by a path ("./prism-frame/"),
+// read against the page, so the frame's own files come from the page's origin.
+const frameHost = () => new URL(FRAME_HOST, document.baseURI);
 // The visitor's first move (a pointer, a touch, a key, a scroll): what the
 // panels module and the photo wait for, so neither is part of the page's
 // first load.
@@ -137,7 +140,7 @@ let panelsSheet = null;
 const loadPanels = () =>
   (panelsModule ??= (async () => {
     if (!/^[0-9a-f]{64}$/.test(PANELS)) throw new Error("this frame was published without its panels");
-    const bytes = await (await fetch(new URL(`${PANELS}/prism-panels.mjs`, FRAME_HOST))).arrayBuffer();
+    const bytes = await (await fetch(new URL(`${PANELS}/prism-panels.mjs`, frameHost()))).arrayBuffer();
     const hex = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
     if (hex !== PANELS) throw new Error("the panels module is not the one this frame names");
     const url = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));

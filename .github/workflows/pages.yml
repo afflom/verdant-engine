@@ -117,8 +117,7 @@ jobs:
           # frame source (site/app.json "frame": "./prism-frame/"), so no other
           # host serves the frame this page runs.
           npm ci --ignore-scripts --no-audit --no-fund
-          owner_frame=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          PRISM_FRAME_HOST="https://${owner_frame}.github.io/verdant-engine/prism-frame/" node frame/publish.mjs site/prism-frame "$GITHUB_SHA"
+          PRISM_FRAME_HOST="./prism-frame/" node frame/publish.mjs site/prism-frame "$GITHUB_SHA"
           # The minifier was only for the frame: the page's later gates run the
           # Playwright version the browser cache holds, not package.json's.
           rm -rf node_modules
