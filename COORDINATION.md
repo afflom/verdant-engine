@@ -40,9 +40,9 @@ come from Verdant participants listed in the kernel, and no single one of them i
 The manifest's engine kappa (`fe3f010a…`, 917172 bytes) is from before the kernel/service split.
 The kernel is now the keyless kernel capsule (below 819200 bytes), with the Verdant Observer as its
 only maintainer. For each release, read the current kappa from `releaseKappaHex` in
-`stitch/<version>/frame-pin.json` beside the page. For v2.22.4 that is
+`stitch/<version>/frame-pin.json` beside the page; it changes with each deploy. At d9a17ac it was
 `7d74617a95cbe2186817231680532ec18438ad956f08a608ac9a80726f7c1e91`. A catalog pin carrying any
 other kernel is refused.
 
-The Studio catalog pin, which passes `CatalogPin::check` against that kernel, has kappa
-`f4b018f1262a316089a1bfc212e7f07119eb7023e002819ebc0fa769df5c650e`.
+The Studio catalog pin passes `CatalogPin::check` against that kernel. It does not appear here by
+kappa: it references this history, so its kappa changes with every commit to this file.
