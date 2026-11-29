@@ -15,8 +15,8 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use super::{
-    git_object_id, header_links, id_len, parse_tree, refuse, safe_entry_name, unhex, GitObjectKind,
-    VerdantGitHistory, FOUR, MORE, SEVEN, SEVEN_BITS, TWO,
+    git_object_id, header_links, hex, id_len, parse_tree, refuse, safe_entry_name, unhex,
+    GitObjectKind, VerdantGitHistory, EIGHT, FOUR, MORE, SEVEN, SEVEN_BITS, TWO,
 };
 use crate::error::StitchCustodyError;
 
@@ -25,6 +25,7 @@ pub type GitFileChange = (String, Option<Vec<u8>>);
 
 const FILE_MODE: &str = "100644";
 const TREE_MODE: &str = "40000";
+const GITLINK_MODE: &str = "160000";
 
 /// A tree being rebuilt: subtrees by name, and every other entry as `(mode, id)`.
 #[derive(Default)]
@@ -126,20 +127,32 @@ impl VerdantGitHistory {
         Ok(Some(id))
     }
 
-    /// Commits `changes` on `branch` as one new commit whose parent is the branch's current commit,
-    /// and returns the history with the branch moved to it, plus the new commit's id. `identity`
-    /// is `<name> <<address>>` and names both author and committer; `seconds` is the commit time.
-    /// Refuses an unknown branch, an unsafe or conflicting path, a removal of a missing file, a
-    /// change that leaves the tree as it was, and an empty tree.
-    pub fn commit_changes(
+    /// Builds the commit of `changes` on `branch`, whose one parent is the branch's current commit,
+    /// and returns its pack tail: the new objects as whole pack entries, to append after every
+    /// existing entry. `identity` is `<name> <<address>>` and names both author and committer;
+    /// `seconds` is the commit time. Refuses an unknown branch, an unsafe or conflicting path, a
+    /// removal of a missing file, a change that leaves the tree as it was, and an empty tree.
+    pub fn commit_tail(
         &self,
         branch: &str,
         changes: &[GitFileChange],
         message: &str,
         identity: &str,
         seconds: u64,
-    ) -> Result<(Self, String), StitchCustodyError> {
+    ) -> Result<CommitTail, StitchCustodyError> {
         let (entries, _) = self.verified()?;
+        self.tail_with(&entries, branch, changes, message, identity, seconds)
+    }
+
+    fn tail_with(
+        &self,
+        entries: &BTreeMap<String, super::PackEntry>,
+        branch: &str,
+        changes: &[GitFileChange],
+        message: &str,
+        identity: &str,
+        seconds: u64,
+    ) -> Result<CommitTail, StitchCustodyError> {
         let parent = self
             .refs
             .get(branch)
@@ -152,12 +165,12 @@ impl VerdantGitHistory {
                 "`{identity}` is not a Git identity `<name> <<address>>`"
             )));
         }
-        let (_, commit) = self.object_from(&entries, &parent)?;
+        let (_, commit) = self.object_from(entries, &parent)?;
         let old_tree = header_links(GitObjectKind::Commit, &commit)
             .into_iter()
             .next()
             .ok_or_else(|| refuse(format!("commit {parent} names no tree")))?;
-        let mut root = self.load_node(&entries, &old_tree)?;
+        let mut root = self.load_node(entries, &old_tree)?;
         let mut new: BTreeMap<String, (GitObjectKind, Vec<u8>)> = BTreeMap::new();
         for (path, bytes) in changes {
             let parts: Vec<&str> = path.split('/').collect();
@@ -212,25 +225,352 @@ impl VerdantGitHistory {
         let id = git_object_id(GitObjectKind::Commit, &payload);
         new.insert(id.clone(), (GitObjectKind::Commit, payload));
         new.retain(|oid, _| !entries.contains_key(oid));
-
-        let trailer = self.pack.len() - id_len();
-        let mut pack = self.pack[..trailer].to_vec();
-        let count = u32::try_from(entries.len() + new.len())
-            .map_err(|_| refuse("pack would hold more objects than it can count".to_string()))?;
-        pack[FOUR + FOUR..FOUR * (TWO + 1)].copy_from_slice(&count.to_be_bytes());
+        // Closure: every id a new tree names is a new object or already in the pack.
         for (kind, payload) in new.values() {
-            pack.extend_from_slice(&pack_entry(*kind, payload)?);
+            if *kind == GitObjectKind::Tree {
+                for (mode, _, eid) in parse_tree(payload)? {
+                    if mode != GITLINK_MODE
+                        && !new.contains_key(&eid)
+                        && !entries.contains_key(&eid)
+                    {
+                        return Err(refuse(format!(
+                            "new tree names {eid}, which is not in the history"
+                        )));
+                    }
+                }
+            }
         }
-        let sum = <sha1::Sha1 as sha1::Digest>::digest(&pack);
-        pack.extend_from_slice(&sum);
+        let objects = u32::try_from(entries.len() + new.len())
+            .map_err(|_| refuse("pack would hold more objects than it can count".to_string()))?;
+        let mut tail = Vec::new();
+        let mut ends = Vec::with_capacity(new.len());
+        for (kind, payload) in new.values() {
+            tail.extend_from_slice(&pack_entry(*kind, payload)?);
+            ends.push(tail.len());
+        }
+        let gitlinks = new
+            .values()
+            .filter(|(kind, _)| *kind == GitObjectKind::Tree)
+            .map(|(_, payload)| {
+                parse_tree(payload).map(|t| t.iter().filter(|(m, _, _)| m == GITLINK_MODE).count())
+            })
+            .sum::<Result<usize, StitchCustodyError>>()?;
         let mut refs = self.refs.clone();
         refs.insert(branch.to_string(), id.clone());
-        let next = Self {
-            pack,
+        let added = new
+            .into_iter()
+            .zip(ends)
+            .map(|((oid, (kind, _)), end)| (oid, kind, end))
+            .collect();
+        Ok(CommitTail {
+            commit: id,
+            objects,
+            tail,
             refs,
+            added,
+            gitlinks,
+        })
+    }
+
+    /// Commits `changes` on `branch` (see [`Self::commit_tail`]) and returns the whole history
+    /// with the branch moved to the new commit, checked again end to end, plus the commit's id.
+    pub fn commit_changes(
+        &self,
+        branch: &str,
+        changes: &[GitFileChange],
+        message: &str,
+        identity: &str,
+        seconds: u64,
+    ) -> Result<(Self, String), StitchCustodyError> {
+        let t = self.commit_tail(branch, changes, message, identity, seconds)?;
+        let next = Self {
+            pack: append_to_pack(&self.pack, t.objects, &t.tail)?,
+            refs: t.refs,
             head: self.head.clone(),
         };
         next.verify()?;
-        Ok((next, id))
+        Ok((next, t.commit))
+    }
+}
+
+/// A commit built on a history: its id, the pack's new object count, the new pack entries, and
+/// the refs with the branch moved to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitTail {
+    /// The new commit's id.
+    pub commit: String,
+    /// The object count the pack header carries after the append.
+    pub objects: u32,
+    /// The new objects as whole pack entries.
+    pub tail: Vec<u8>,
+    /// Every ref, with the branch at the new commit.
+    pub refs: BTreeMap<String, String>,
+    /// Each new object's id and kind, with where its entry ends in `tail`.
+    pub added: Vec<(String, GitObjectKind, usize)>,
+    /// Gitlink entries the new trees list.
+    pub gitlinks: usize,
+}
+
+/// The pack with `tail` appended after every existing entry, its count set to `objects`, and its
+/// SHA-1 trailer rewritten.
+pub fn append_to_pack(
+    pack: &[u8],
+    objects: u32,
+    tail: &[u8],
+) -> Result<Vec<u8>, StitchCustodyError> {
+    let trailer = pack
+        .len()
+        .checked_sub(id_len())
+        .filter(|&t| t >= FOUR * (TWO + 1))
+        .ok_or_else(|| refuse("pack is truncated".to_string()))?;
+    let mut out = Vec::with_capacity(trailer + tail.len() + id_len());
+    out.extend_from_slice(&pack[..trailer]);
+    out[FOUR + FOUR..FOUR * (TWO + 1)].copy_from_slice(&objects.to_be_bytes());
+    out.extend_from_slice(tail);
+    let sum = <sha1::Sha1 as sha1::Digest>::digest(&out);
+    out.extend_from_slice(&sum);
+    Ok(out)
+}
+
+/// A history opened once for many reads and writes: its pack index is built and every object
+/// re-hashed when it opens, then kept, so reading files and committing cost only what they touch.
+/// A commit appends to the pack in place.
+pub struct OpenHistory {
+    history: VerdantGitHistory,
+    entries: BTreeMap<String, super::PackEntry>,
+    closure: super::GitClosureReport,
+}
+
+impl OpenHistory {
+    /// Opens `history`, checking every object and every ref's closure.
+    pub fn open(history: VerdantGitHistory) -> Result<Self, StitchCustodyError> {
+        let (entries, closure) = history.verified()?;
+        Ok(Self {
+            history,
+            entries,
+            closure,
+        })
+    }
+
+    /// The history as it now stands.
+    #[must_use]
+    pub fn history(&self) -> &VerdantGitHistory {
+        &self.history
+    }
+
+    /// The closure as it now stands.
+    #[must_use]
+    pub fn closure(&self) -> &super::GitClosureReport {
+        &self.closure
+    }
+
+    fn root_of(&self, commit: &str) -> Result<String, StitchCustodyError> {
+        let (kind, c) = self.history.object_from(&self.entries, commit)?;
+        if kind != GitObjectKind::Commit {
+            return Err(refuse(format!("{commit} is not a commit")));
+        }
+        header_links(kind, &c)
+            .into_iter()
+            .next()
+            .ok_or_else(|| refuse(format!("commit {commit} names no tree")))
+    }
+
+    /// The mode and bytes of `path` at `commit`, or `None` when it names no file there.
+    pub fn read(
+        &self,
+        commit: &str,
+        path: &str,
+    ) -> Result<Option<(String, Vec<u8>)>, StitchCustodyError> {
+        let mut tree = self.root_of(commit)?;
+        let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
+        for (i, part) in parts.iter().enumerate() {
+            let (_, t) = self.history.object_from(&self.entries, &tree)?;
+            let Some((mode, _, id)) = parse_tree(&t)?
+                .into_iter()
+                .find(|(_, n, _)| n == part.as_bytes())
+            else {
+                return Ok(None);
+            };
+            if i + 1 == parts.len() {
+                if mode == TREE_MODE || mode == GITLINK_MODE {
+                    return Ok(None);
+                }
+                return Ok(Some((
+                    mode,
+                    self.history.object_from(&self.entries, &id)?.1,
+                )));
+            }
+            if mode != TREE_MODE {
+                return Ok(None);
+            }
+            tree = id;
+        }
+        Ok(None)
+    }
+
+    /// Every file path at `commit` under `prefix` (all files for an empty prefix), sorted.
+    pub fn list(&self, commit: &str, prefix: &str) -> Result<Vec<String>, StitchCustodyError> {
+        let prefix = prefix.trim_matches('/');
+        let mut out = Vec::new();
+        let mut stack = vec![(self.root_of(commit)?, String::new())];
+        while let Some((tid, at)) = stack.pop() {
+            let (_, t) = self.history.object_from(&self.entries, &tid)?;
+            for (mode, name, id) in parse_tree(&t)? {
+                let name = String::from_utf8_lossy(&name).into_owned();
+                let full = if at.is_empty() {
+                    name
+                } else {
+                    format!("{at}/{name}")
+                };
+                let inside =
+                    prefix.is_empty() || full == prefix || full.starts_with(&format!("{prefix}/"));
+                if mode == TREE_MODE {
+                    if inside || prefix.starts_with(&format!("{full}/")) {
+                        stack.push((id, full));
+                    }
+                } else if inside && mode != GITLINK_MODE {
+                    out.push(full);
+                }
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
+    /// Commits `changes` on `branch` (see [`VerdantGitHistory::commit_tail`]), appending the new
+    /// objects to the pack in place, and returns the new commit's id.
+    pub fn commit(
+        &mut self,
+        branch: &str,
+        changes: &[GitFileChange],
+        message: &str,
+        identity: &str,
+        seconds: u64,
+    ) -> Result<String, StitchCustodyError> {
+        let t =
+            self.history
+                .tail_with(&self.entries, branch, changes, message, identity, seconds)?;
+        let pack = &mut self.history.pack;
+        let base = pack.len() - id_len();
+        pack.truncate(base);
+        pack[FOUR + FOUR..FOUR * (TWO + 1)].copy_from_slice(&t.objects.to_be_bytes());
+        pack.extend_from_slice(&t.tail);
+        let sum = <sha1::Sha1 as sha1::Digest>::digest(&pack[..]);
+        pack.extend_from_slice(&sum);
+        let mut start = base;
+        for (id, kind, end) in t.added {
+            self.entries.insert(
+                id,
+                super::PackEntry {
+                    offset: start,
+                    end: base + end,
+                    kind,
+                },
+            );
+            start = base + end;
+        }
+        self.history.refs = t.refs;
+        self.closure.objects = self.entries.len();
+        self.closure.commits += 1;
+        self.closure.gitlinks += t.gitlinks;
+        Ok(t.commit)
+    }
+
+    /// The capsule's byte length.
+    pub fn capsule_len(&self) -> Result<usize, StitchCustodyError> {
+        Ok(self.capsule_prefix()?.len() + self.history.pack.len())
+    }
+
+    /// SHA-256 hex of the capsule, hashed from its prefix and the pack without joining them.
+    pub fn capsule_kappa(&self) -> Result<String, StitchCustodyError> {
+        use sha2::Digest as _;
+        let mut h = sha2::Sha256::new();
+        h.update(self.capsule_prefix()?);
+        h.update(&self.history.pack);
+        Ok(hex(&h.finalize()))
+    }
+
+    /// Copies capsule bytes `[start, start + out.len())` into `out`, zero past the capsule's end.
+    fn capsule_range(&self, prefix: &[u8], start: usize, out: &mut [u8]) {
+        out.fill(0);
+        let mut filled = 0usize;
+        if start < prefix.len() {
+            let n = (prefix.len() - start).min(out.len());
+            out[..n].copy_from_slice(&prefix[start..start + n]);
+            filled = n;
+        }
+        let pack = &self.history.pack;
+        let from = (start + filled).saturating_sub(prefix.len());
+        if from < pack.len() {
+            let n = (pack.len() - from).min(out.len() - filled);
+            out[filled..filled + n].copy_from_slice(&pack[from..from + n]);
+        }
+    }
+
+    /// Shard `index` of the capsule's systematic `k`-of-`n` Reed-Solomon code, built alone: a data
+    /// shard is its slice of the capsule, and a parity shard is encoded stripe by stripe from the
+    /// data slices, so the capsule is never joined or held twice.
+    pub fn shard(
+        &self,
+        k: u8,
+        n: u8,
+        index: u8,
+    ) -> Result<crate::network::StitchRsShard, StitchCustodyError> {
+        use sha2::Digest as _;
+        if k == 0 || n < k || index >= n {
+            return Err(refuse(format!("no shard {index} in a {k}-of-{n} code")));
+        }
+        let prefix = self.capsule_prefix()?;
+        let len = prefix.len() + self.history.pack.len();
+        let shard_len = len.div_ceil(usize::from(k));
+        let mut payload = vec![0u8; shard_len];
+        if index < k {
+            self.capsule_range(&prefix, usize::from(index) * shard_len, &mut payload);
+        } else {
+            let stripe = (1usize << (FOUR * (TWO + 1) + EIGHT)).min(shard_len);
+            let mut rows = vec![vec![0u8; stripe]; usize::from(k)];
+            let mut at = 0usize;
+            while at < shard_len {
+                let w = stripe.min(shard_len - at);
+                for (c, row) in rows.iter_mut().enumerate() {
+                    self.capsule_range(&prefix, c * shard_len + at, &mut row[..w]);
+                }
+                let data: Vec<&[u8]> = rows.iter().map(|r| &r[..w]).collect();
+                let mut out = [&mut payload[at..at + w]];
+                crate::network::ReedSolomonStitchCodec::encode_parity_rows(
+                    &data,
+                    k,
+                    index - k,
+                    &mut out,
+                );
+                at += w;
+            }
+        }
+        let digest =
+            |b: &[u8]| -> [u8; crate::network::SHA256_BYTES] { sha2::Sha256::digest(b).into() };
+        let mut manifest = sha2::Sha256::new();
+        manifest.update(&prefix);
+        manifest.update(&self.history.pack);
+        Ok(crate::network::StitchRsShard {
+            manifest_root: manifest.finalize().into(),
+            original_byte_len: len,
+            data_shards_k: k,
+            total_shards_n: n,
+            index,
+            payload_root: digest(&payload),
+            payload,
+        })
+    }
+
+    /// The capsule's header and metadata, which come before the pack.
+    pub fn capsule_prefix(&self) -> Result<Vec<u8>, StitchCustodyError> {
+        let mut c = VerdantGitHistory {
+            pack: Vec::new(),
+            refs: self.history.refs.clone(),
+            head: self.history.head.clone(),
+        }
+        .encode_capsule()?;
+        c.shrink_to_fit();
+        Ok(c)
     }
 }

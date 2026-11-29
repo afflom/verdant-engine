@@ -1,0 +1,22 @@
+[package]
+name = "verdant-vcs-wasm"
+description = "In-browser writes to Verdant-hosted Git histories: the VE-87 commit and the Stitch Reed-Solomon parity, as WebAssembly."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1.0.140"
+verdant-core = { version = "2.22.4", path = "../verdant-core", default-features = false, features = ["capsule-gzip"] }
+
+[lints]
+workspace = true

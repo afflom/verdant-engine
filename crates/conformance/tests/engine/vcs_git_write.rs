@@ -112,7 +112,7 @@ fn a_change_is_committed_on_a_hosted_history_inside_verdant_ve_87() {
     assert_eq!(back, next);
 
     // VE-88: the maintainer's Prism id signs the new pin and the pin it follows.
-    let (_, parent) = history
+    let (parent_shards, parent) = history
         .host("stitch://verdant/ve87-sample", 4, 8, vec![])
         .expect("host parent");
     let pin_dir = scratch("pin");
@@ -129,6 +129,39 @@ fn a_change_is_committed_on_a_hosted_history_inside_verdant_ve_87() {
             && String::from_utf8_lossy(&o.stdout)
                 .contains("pin-signature: VERIFIED stitch://verdant/ve87-sample"),
         "pin signature check failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+
+    // VE-89: the forge page makes the same change in the browser's WebAssembly build of this code
+    // and writes exactly the capsule, shards and pin the native commit and hosting give.
+    let forge = scratch("forge");
+    for (side, shards, p) in [
+        ("parent", &parent_shards, &parent),
+        ("expected", &shards, &pin),
+    ] {
+        let d = forge.join(side);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("pin.json"), p.to_json().unwrap()).unwrap();
+        for s in shards {
+            std::fs::write(
+                d.join(format!("shard-{}.stch", s.index)),
+                s.to_binary_stch2(),
+            )
+            .unwrap();
+        }
+    }
+    let o = Command::new("node")
+        .current_dir(super::repo_root())
+        .arg("crates/conformance/tests/engine/check-forge.mjs")
+        .arg(&forge)
+        .output()
+        .expect("run check-forge.mjs");
+    assert!(
+        o.status.success()
+            && String::from_utf8_lossy(&o.stdout)
+                .contains("forge: VERIFIED stitch://verdant/ve87-sample"),
+        "forge check failed: stdout={} stderr={}",
         String::from_utf8_lossy(&o.stdout),
         String::from_utf8_lossy(&o.stderr)
     );

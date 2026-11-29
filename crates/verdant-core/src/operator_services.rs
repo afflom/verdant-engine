@@ -8,7 +8,7 @@
 use super::*;
 
 /// Service parts packed as their own Prisms (`<part>/` in the distilled site tree).
-pub const SERVICE_PRISM_PARTS: &[&str] = &["studio", "catalogs", "demo", "docs"];
+pub const SERVICE_PRISM_PARTS: &[&str] = &["studio", "catalogs", "demo", "docs", "forge"];
 
 /// Kernel-capsule path of the service pins, keyed by part.
 pub const SERVICE_PINS_PATH: &str = "generated/service-pins.json";

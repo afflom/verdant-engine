@@ -941,11 +941,17 @@ Feature: engine
     When the maintainer signs the new pin naming the pin it follows
     Then the signature verifies as the maintainer's, and a signature by another id, over another capsule or parent, edited after signing, or made by a device the id removed is each refused
 
+  @VE-89 @build
+  Scenario: A change to a Verdant-hosted Git history is committed in the browser
+    Given the forge page's WebAssembly commit module and a browser store holding a hosted history's pin and data shards
+    When the page reads and lists the history, then writes a new nested file, a change to an executable file and the removal of a directory's only file on main behind the caller's gates
+    Then a failing or throwing gate commits nothing, the gates see the new tree, the new capsule, pin and every shard equal the native commit and hosting of the same change, the maintainer's signature over the new pin and its parent verifies, the new capsule reopens from the store and takes a second write, and a tampered shard and an unknown branch are each refused
+
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
-    Given the distilled Verdant site with its studio, catalogs, demo and docs parts
+    Given the distilled Verdant site with its studio, catalogs, demo, docs and forge parts
     When Verdant packs its release
-    Then the kernel capsule holds no service part, carries a pin for each of the four service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
+    Then the kernel capsule holds no service part, carries a pin for each of the five service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
 
   @VE-85 @build @rejects
   Scenario: The kernel catalog admits only what the kernel's own Observer verified, with no key

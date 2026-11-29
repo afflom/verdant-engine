@@ -632,14 +632,13 @@ impl ReedSolomonStitchCodec {
                 payload: blk.clone(),
             });
         }
-        for p in 0..(n_usize - k_usize) {
-            let mut parity = vec![0u8; shard_len];
-            for (c, data_blk) in data_blocks.iter().enumerate() {
-                let coeff = cauchy_parity_coeff(p as u8, c as u8, k);
-                for (dst, &src) in parity.iter_mut().zip(data_blk.iter()) {
-                    *dst ^= gf256_mul(coeff, src);
-                }
-            }
+        let data: Vec<&[u8]> = data_blocks.iter().map(Vec::as_slice).collect();
+        let mut parities = vec![vec![0u8; shard_len]; n_usize - k_usize];
+        {
+            let mut outs: Vec<&mut [u8]> = parities.iter_mut().map(Vec::as_mut_slice).collect();
+            Self::encode_parity_stripe(&data, k, &mut outs);
+        }
+        for (p, parity) in parities.into_iter().enumerate() {
             let payload_root = sha256_digest(&parity);
             shards.push(StitchRsShard {
                 manifest_root,
@@ -652,6 +651,33 @@ impl ReedSolomonStitchCodec {
             });
         }
         Ok(shards)
+    }
+
+    /// Parity bytes for one stripe of the systematic Cauchy code: `data[c]` holds the same byte
+    /// range of data shard `c` (a shorter slice reads as zero-padded), and `parity[p]` receives
+    /// parity shard `k + p` over that range. Stripes can be encoded one at a time, so a capsule is
+    /// sharded without holding all its parity at once. Each coefficient becomes a 256-entry product
+    /// table, so a byte costs one lookup.
+    pub fn encode_parity_stripe(data: &[&[u8]], k: u8, parity: &mut [&mut [u8]]) {
+        Self::encode_parity_rows(data, k, 0, parity);
+    }
+
+    /// [`Self::encode_parity_stripe`] for the parity rows starting at `first_row`: `parity[i]`
+    /// receives parity shard `k + first_row + i`, so one parity shard can be encoded alone.
+    pub fn encode_parity_rows(data: &[&[u8]], k: u8, first_row: u8, parity: &mut [&mut [u8]]) {
+        let mut table = [0u8; 1 << (1 + 1 + 1 + 1 + 1 + 1 + 1 + 1)];
+        for (p, out) in parity.iter_mut().enumerate() {
+            out.fill(0);
+            for (c, src) in data.iter().enumerate() {
+                let coeff = cauchy_parity_coeff(first_row.wrapping_add(p as u8), c as u8, k);
+                for (v, t) in table.iter_mut().enumerate() {
+                    *t = gf256_mul(coeff, v as u8);
+                }
+                for (dst, &b) in out.iter_mut().zip(src.iter()) {
+                    *dst ^= table[usize::from(b)];
+                }
+            }
+        }
     }
 
     /// Reconstructs the exact original payload from ANY `k` distinct verified shards in `shards`.

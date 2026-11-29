@@ -958,6 +958,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "verdant-vcs-wasm"
+version = "2.22.4"
+dependencies = [
+ "serde_json",
+ "verdant-core",
+]
+
+[[package]]
 name = "verdant-wasm"
 version = "2.22.4"
 dependencies = [

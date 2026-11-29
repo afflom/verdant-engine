@@ -33,7 +33,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     );
 
     let verified = ch.verify_release_dir(&rel).expect("verify release");
-    assert!(verified.contains("services=4"), "{verified}");
+    assert!(verified.contains("services=5"), "{verified}");
 
     let o = Command::new("node")
         .current_dir(&root)
@@ -43,7 +43,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
         .expect("run check-service-prisms.mjs");
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert!(
-        o.status.success() && stdout.contains("services=catalogs,demo,docs,studio"),
+        o.status.success() && stdout.contains("services=catalogs,demo,docs,forge,studio"),
         "frame could not rebuild the service Prisms: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
     );
