@@ -14,13 +14,15 @@ use super::*;
 /// browser fetches only that page and its adapter (`site/import/source.json`, `VE-93`). `prover/` is
 /// the prism-code closure Verdant Studio's gate loads (its browser prover, Lean's kernel and
 /// library, LexLean and the evaluator guest), a slice of `stitch://verdant/prismpm` (`VE-97`).
+/// `register/` is the engine's conformance ID register, authorities and release ledger at one
+/// commit of its own history, which Verdant Studio binds by URL and SHA-256 (`VE-98`).
 pub const SERVICE_PRISM_PARTS: &[&str] = &[
-    "studio", "catalogs", "demo", "docs", "forge", "starter", "import", "prover",
+    "studio", "catalogs", "demo", "docs", "forge", "starter", "import", "prover", "register",
 ];
 
 /// Service parts that are slices of another Verdant-hosted history (`<part>/source.json`,
 /// `verdant/service-slice/1`): each file is that history's Git blob, carried byte for byte.
-pub const SLICED_SERVICE_PARTS: &[&str] = &["import", "prover"];
+pub const SLICED_SERVICE_PARTS: &[&str] = &["import", "prover", "register"];
 
 /// Whether `rel`, a path in the site tree, lies in a sliced service part.
 pub fn in_sliced_part(rel: &str) -> bool {

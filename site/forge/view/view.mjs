@@ -30,7 +30,7 @@ try {
     return held.get(kappa);
   };
   // The sliced service parts on this origin (site/<part>/source.json), each read once (VE-97).
-  const slices = ["import", "prover"].map((part) => ({
+  const slices = ["import", "prover", "register"].map((part) => ({
     part,
     slice: fetch(new URL(`../../${part}/source.json`, location.href))
       .then((r) => (r.ok ? r.json() : null))

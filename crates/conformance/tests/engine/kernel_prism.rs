@@ -33,7 +33,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     );
 
     let verified = ch.verify_release_dir(&rel).expect("verify release");
-    assert!(verified.contains("services=8"), "{verified}");
+    assert!(verified.contains("services=9"), "{verified}");
 
     let o = Command::new("node")
         .current_dir(&root)
@@ -44,7 +44,9 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert!(
         o.status.success()
-            && stdout.contains("services=catalogs,demo,docs,forge,import,prover,starter,studio"),
+            && stdout.contains(
+                "services=catalogs,demo,docs,forge,import,prover,register,starter,studio"
+            ),
         "frame could not rebuild the service Prisms: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
     );
@@ -379,5 +381,39 @@ fn the_gate_prover_is_a_slice_of_prismpm_served_as_its_own_prism_ve_97() {
         o.status.success() && stdout.contains("prover-slice: VERIFIED files="),
         "the view does not answer the gate's capsule paths from the slice: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+/// `VE-98`: the engine's ID register at one of its own commits is a slice served as its own Prism.
+#[test]
+fn the_engine_id_register_is_a_slice_of_its_own_history_served_as_its_own_prism_ve_98() {
+    check_service_slice("register", "stitch://verdant/engine");
+    let root = super::repo_root();
+    let slice: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(root.join("site/register/source.json")).unwrap())
+            .unwrap();
+    let commit = slice["commit"].as_str().unwrap();
+    let o = Command::new("git")
+        .current_dir(&root)
+        .args(["merge-base", "--is-ancestor", commit, "HEAD"])
+        .status()
+        .expect("git merge-base");
+    assert!(
+        o.success(),
+        "the register's commit {commit} is not in this history"
+    );
+    let paths: Vec<&str> = slice["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "model/ids.toml",
+            "model/authorities.toml",
+            "site/generated/release-ledger.json"
+        ]
     );
 }

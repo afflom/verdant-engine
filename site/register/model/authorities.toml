@@ -1,0 +1,188 @@
+# model/authorities.toml --- what this repository cites rather than proves.
+#
+# An authority is cited, never re-derived, and never gated on: what it states is
+# not claimed as established here, so the claim that reproduces it stays
+# `some-true`, and that is all "gated on" excludes. Its artifact (a standard's
+# text, a corpus) may be committed when its row names the path in `artifact` and
+# records in `checksum` a SHA-256 over the committed bytes, which
+# `cargo xtask check-model` recomputes; a conformance test may then use a
+# committed corpus as its oracle, as evidence for a `build` claim. With nothing
+# committed, `checksum` is `none` and `checksum_reason` says why.
+#
+# A file's checksum is the SHA-256 of its bytes. A directory's is the SHA-256 of
+# its manifest: one `<sha256 of file>  <path>` line per file, the path relative
+# to the directory, in byte order of the paths. Both are 64 lowercase hex digits.
+#
+# This file is where the authority is named well enough for a third party to find
+# it.
+#
+# `realized_by` lists the conformance IDs that are *evidence* this repository
+# realizes the cited fact. Evidence is not proof, and the meta-gate fails the
+# build if any document blurs the two registers.
+#
+# Empty. The first authority this repository cites goes here, before any claim
+# is allowed to say `some-true`.
+
+spec = "template/1"
+
+[[authority]]
+id = "AUTH-SCHEMA-ORG"
+name = "Schema.org Vocabulary v28.1"
+citation = "Schema.org Community Group, Schema.org Vocabulary v28.1 (CC-BY-SA-3.0), https://schema.org/version/latest/"
+artifact = "catalogs/schema-org/vocabulary.json"
+checksum = "7392c00803e1d61c42a76315bd9ad37220ec15b7c1c6fa236da9ecf338a0961f"
+statement = "Schema.org defines the class hierarchy (Thing, CreativeWork, 3DModel, VideoGame, SoftwareApplication, Person, Place, IndividualProduct, Action, CommunicateAction) and property domainIncludes/rangeIncludes rules coupling typed entities."
+realized_by = ["VE-38"]
+
+[[authority]]
+id = "AUTH-W3C-SOSA-PROVO"
+name = "W3C SOSA/SSN & W3C PROV-O Ontologies"
+citation = "W3C Recommendation, Semantic Sensor Network Ontology (https://www.w3.org/TR/vocab-ssn/) and PROV-O: The PROV Ontology (https://www.w3.org/TR/prov-o/)"
+artifact = "catalogs/w3c/sosa-provo-shapes.json"
+checksum = "7d4e3c36e438491a505a85d5044e36074c67ce7948ea9cbf0d4480ec37d91df8"
+statement = "W3C SOSA and PROV-O define Observation, Actuation, Sensor, FeatureOfInterest, Entity, Activity, Agent, and acyclic wasDerivedFrom lineage constraints."
+realized_by = ["VE-38", "FI-01", "FI-06", "VE-85"]
+
+[[authority]]
+id = "AUTH-KHRONOS-GLTF2"
+name = "Khronos glTF 2.0 & Ratified PBR Material Extensions"
+citation = "Khronos Group / ISO/IEC 12113:2022 glTF 2.0 Specification and ratified KHR_materials_{ior,specular,transmission,clearcoat,emissive_strength} extensions, https://registry.khronos.org/glTF/"
+artifact = "catalogs/khronos/gltf-hd-materials-rigs.json"
+checksum = "99432a0820b00a3480b1bbe0850ac327bfe6699531aed370e15aff16552bda70"
+statement = "Khronos glTF 2.0 and its ratified PBR extensions define binary GLB chunk framing, skeletal skinning (JOINTS_0, WEIGHTS_0, inverseBindMatrices), and physically based dielectric/metallic/transmissive surface descriptors."
+realized_by = ["VE-04", "VE-19", "VE-38"]
+
+[[authority]]
+id = "AUTH-ISO-24617-DMN"
+name = "ISO 24617-2 Dialogue Acts & OMG DMN 1.5 FIRST-Hit Model Admission"
+citation = "ISO 24617-2:2020 Language resource management — Semantic annotation framework Part 2: Dialogue acts; OMG Decision Model and Notation (DMN) 1.5"
+artifact = "catalogs/language/iso24617-dmn-dialogue.json"
+checksum = "9e4a2ffb231260e60e5aa23683777bb6c2bba76b4243334fb92535ee91c4c321"
+statement = "ISO 24617-2 classifies communicative dialogue acts and epistemic abstention, and OMG DMN 1.5 FIRST-hit decision tables govern locked Verdant-only model admission."
+realized_by = ["VE-22", "VE-38"]
+
+[[authority]]
+id = "AUTH-DOMAIN-PACKS"
+name = "Verdant Imported Multi-Domain World, Character, Item & Automation Catalog"
+citation = "Verdant Platform Imported Domain Catalogs (Sunspire Harbor, Meridian Observatory, Glasshouse Chronicle, Starfall Bastion)"
+artifact = "catalogs/domains/world-packs.json"
+checksum = "9126c51aaf92eff57190870c1f909978b08d83b91ea064a2a9cd9c72d1d4009c"
+statement = "Cataloged multi-domain packs supply differentiated environments, acoustic rooms, HD 3D models, conserved items, and 22-joint character profiles coupled via Schema.org."
+realized_by = ["VE-32", "VE-38"]
+
+[[authority]]
+id = "AUTH-VSM-CYBERNETICS"
+name = "Stafford Beer Viable System Model (VSM S1-S5 + S3*)"
+citation = "Stafford Beer, Brain of the Firm (2nd ed., Wiley, 1981) & Diagnosing the System for Organizations (Wiley, 1985); ISO/IEC/IEEE 15288:2023"
+artifact = "catalogs/governance/vsm-viable-system.json"
+checksum = "629f96d9d1d8e1467b625f95a38642edb6a8e974a3cfb69cc9dd67e35b881921"
+statement = "Stafford Beer's Viable System Model defines recursive S1 operational managers, S2 coordination, S3 control, S3* independent audit, S4 environmental intelligence, and S5 executive policy with total ownership and standards-only anti-contrivance governance."
+realized_by = ["VE-42", "VE-84", "VE-85", "VE-86"]
+
+[[authority]]
+id = "AUTH-ISO-42010-VIEWPOINTS"
+name = "ISO/IEC/IEEE 42010:2022 Architecture Viewpoints, ISO/IEC/IEEE 12207:2017 ALM & Stitch App Catalog"
+citation = "ISO/IEC/IEEE 42010:2022 Software, systems and enterprise — Architecture description; ISO/IEC/IEEE 12207:2017 Software life cycle processes; ISO 9241-210:2019; W3C DTCG 2025.10; WCAG 2.2 AA; afflom/stitch"
+artifact = "catalogs/governance/iso42010-viewpoints.json"
+checksum = "aad42a22ceab211dcef941a99e2dfa6c94af026ed36b069654e17f2be4033c56"
+statement = "ISO/IEC/IEEE 42010:2022 binds every Verdant surface, crate, Observer part, stream, and Stitch App Catalog archetype to an accountable Manager with explicit required elements, forbidden cross-contamination, and correspondence rules."
+realized_by = ["VE-42", "VE-44", "VE-45", "VE-47", "VE-52", "VE-53", "VE-54", "VE-55", "VE-61", "VE-63", "VE-65", "VE-67", "VE-68", "VE-71", "VE-72", "VE-73", "VE-75", "VE-76", "VE-77", "VE-78", "VE-79", "VE-81"]
+
+[[authority]]
+id = "AUTH-ISO-25010-TENSOR-SCALING"
+name = "ISO/IEC 25010:2023 Performance Efficiency, ITU-R BT.2020/2100 UHDTV, W3C WebGPU/WebNN & Paged Coded Tensor Memory"
+citation = "ISO/IEC 25010:2023 SQuaRE Performance Efficiency; ITU-R BT.2020-2 & BT.2100-2 UHDTV (4K/8K & Beyond); W3C WebGPU & WGSL; W3C WebNN; PagedAttention/FlashAttention Tiled Memory; UOR-Foundation uor-matmul CodedMatrix"
+artifact = "catalogs/governance/iso25010-tensor-scaling.json"
+checksum = "bb3bd31f42e171fe501b852577f9047d77fbbca2a8cd93a939761776bebd43e2"
+statement = "ISO/IEC 25010:2023 and ITU-R BT.2020/2100 govern closed-loop dynamic workload scaling across FHD-to-16K+ displays and arbitrary AI/3D workloads through bounded-RAM PagedTensorArena zero-decode tensor core paging with zero manual Studio resolution toggles."
+realized_by = ["VE-41", "VE-42", "VE-50"]
+
+[[authority]]
+id = "AUTH-STITCH-SELF-HOSTING"
+name = "afflom/stitch Zero-Account Sovereign Custody, Encrypt-Before-Shard Boundary Privacy & Reed-Solomon GF(2^8) Self-Hosting"
+citation = "afflom/stitch (identity/stitch.lock commit 68a9222a); RFC 2104 HMAC-SHA256 & RFC 7366 Encrypt-then-MAC AEAD; Systematic Reed-Solomon GF(2^8) k-of-n Erasure Coding; W3C Service Workers & OPFS; W3C PROV-O; OCI Artifact Distribution; RFC 2789 Cargo Sparse Registry; Zenodo Archive (https://zenodo.org/records/24383968)"
+artifact = "catalogs/governance/stitch-self-hosting.json"
+checksum = "06d6593e8d813a82ea1ca78e674e8d4224df0116bbdfb2e0685946d371b6c669"
+statement = "Zero-account Prism-ID boundary encryption, k-of-n systematic Reed-Solomon erasure coding across multiple independent origins and public-benefit Stitch carriers, reciprocal WebRTC peer seeding, monotonic quorum release pointers, budgeted peer admission, in-Verdant PROV-O Merkle revision control, live RFC 2789 Cargo Sparse Registry, and Zenodo archival provide uniform CIA guarantees without requiring external user accounts or non-GitHub commercial cloud registrations."
+realized_by = ["VE-43", "VE-44", "VE-46", "VE-47", "VE-48", "VE-49", "VE-51", "VE-54", "VE-60", "VE-70", "VE-72", "VE-74", "VE-77", "VE-78", "VE-79", "VE-80", "VE-83", "VE-84", "VE-85", "VE-86", "VE-88", "VE-89", "VE-93", "VE-97", "VE-94", "VE-96"]
+
+[[authority]]
+id = "AUTH-SEMVER-CHANGE-KPI"
+name = "SemVer 2.0.0 Change/Version Governance, ISO/IEC/IEEE 12207 ALM & ISO/IEC/IEEE 15939 Observer KPIs"
+citation = "Semantic Versioning 2.0.0; ISO/IEC/IEEE 12207:2017 §6.3.5 Configuration Management & §6.3.7 Measurement; ISO/IEC/IEEE 15939:2017 Measurement process; Stafford Beer VSM S3/S4/S5"
+artifact = "catalogs/governance/change-roadmap-kpi.json"
+checksum = "edce1f0bc75e0d9f199912621c0681cd142b9124dbd35729791e95cf66b74b17"
+statement = "Accountable VSM Managers govern every Verdant and Prism facet including Knowledge, Change/Version, Security, Architecture, and Stakeholder Roadmap/KPIs across M1-M30, advancing SemVer Major/Minor/Patch versions exclusively when the Ratchet is applied and all Release Gates pass."
+realized_by = ["VE-45", "VE-46", "VE-47", "VE-48", "VE-49", "VE-50", "VE-51", "VE-52", "VE-53", "VE-54", "VE-55", "VE-56", "VE-57", "VE-58", "VE-59", "VE-60", "VE-61", "VE-62", "VE-63", "VE-64", "VE-65", "VE-66", "VE-67", "VE-68", "VE-69", "VE-70", "VE-71", "VE-72", "VE-73", "VE-74", "VE-75", "VE-76", "VE-77", "VE-78", "VE-79", "VE-80", "VE-81"]
+
+[[authority]]
+id = "BERKELEY-SOFTFLOAT"
+name = "Berkeley SoftFloat Release 3e"
+citation = "https://github.com/ucb-bar/berkeley-softfloat-3/tree/07ebd29db0cfb55723a79fbbffe99103ef38e305"
+artifact = "tests/oracles/softfloat/source.tar.gz"
+checksum = "a43936117a4b62b2c942b62144ab903f7d93c5fb313389caecbd6e790d416e34"
+statement = "Defines f64_add, f32_to_f64, f64_to_f32, ui64_to_f32, ui64_to_f64, i64_to_f32, i64_to_f64, f64_to_i64_r_minMag, f64_to_i32_r_minMag, softfloat_round_odd, f64_mul, f64_div, f32_eq, f32_lt and extF80M_eq with nearest-even IEEE rounding and NaN predicates."
+realized_by = ["VTK-07", "VTK-08", "VTK-15", "VTK-63", "VTK-64", "VTK-66", "VTK-67", "VTK-69"]
+
+[[authority]]
+id = "GGML-TENSOR-CPU"
+name = "GGML CPU Tensor oracle"
+citation = "https://github.com/ggml-org/llama.cpp/tree/9a080f44b503c64f66c84a6274b9d9ee5d5b09d5/ggml/src"
+artifact = "tests/oracles/ggml/source.tar.gz"
+checksum = "4eec816a907885c31932e0ab4fa1ee2278af43000dc19d514929cd03cb4ff8a0"
+statement = "Defines F32 dot/scalar operations, byte copies, F16/BF16 conversions, scale/bias/clamp/leaky ReLU and thirteen typed unary CPU kernels; packed fields, scales, codebooks, F8 and complete CPU GET_ROWS block decoding and normalized weighted rows in FLASH_ATTN_EXT."
+realized_by = ["VTK-01", "VTK-02", "VTK-03", "VTK-04", "VTK-05", "VTK-06", "VTK-11", "VTK-12", "VTK-13", "VTK-14", "VTK-65", "VTK-16", "VTK-17", "VTK-18", "VTK-19", "VTK-20", "VTK-21", "VTK-22", "VTK-23", "VTK-24"]
+
+[[authority]]
+id = "ARM-SCALAR-LOGF"
+name = "Arm optimized routines scalar logf"
+citation = "https://github.com/ARM-software/optimized-routines/tree/90f7e628875789235c1d97c3e2a738b9448c5424/math"
+artifact = "tests/oracles/arm-math/logf-source.tar.gz"
+checksum = "d0dc89ba8516e7692a67f2059a37d3013e56a589d651aa99fa636245d9bf3371"
+statement = "Defines the sixteen-interval binary32 natural logarithm with binary64 polynomial evaluation and a final binary32 rounding."
+realized_by = ["VTK-68"]
+
+[[authority]]
+id = "ARM-SCALAR-SINF"
+name = "Arm optimized routines scalar sinf"
+citation = "https://github.com/ARM-software/optimized-routines/tree/90f7e628875789235c1d97c3e2a738b9448c5424/math"
+artifact = "tests/oracles/arm-math/sinf-source.tar.gz"
+checksum = "b14ff3e77b2eb1bc3fac6056f37f376524bb5e397056f2d6d35272f873eb4eaa"
+statement = "Defines the portable binary32 sine with fast and large-argument reduction and binary64 sine and cosine polynomials."
+realized_by = ["VTK-70"]
+
+[[authority]]
+id = "AUTH-GIT-OBJECT-FORMAT"
+name = "Git Object, Pack and Repository Formats (Git 2.43.0)"
+citation = "Git 2.43.0 Documentation: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1), git-check-ref-format(1) (https://github.com/git/git/tree/v2.43.0/Documentation)"
+artifact = "catalogs/git/git-object-format.json"
+checksum = "3ad26cf88df5b661cfeded43bcf6f9859d66afaa1ef458a4d356c7b41aba89cd"
+statement = "A Git object id is the SHA-1 of its type, decimal size, NUL and payload; commits name one tree and zero or more parents; a version 2 pack carries whole and delta entries under a SHA-1 trailer, and its version 2 index maps sorted ids to CRC-32s and offsets."
+realized_by = ["VE-82", "VE-83", "VE-87", "VE-89", "VE-93", "VE-94", "VE-95", "VE-97"]
+
+[[authority]]
+id = "AUTH-GIT-DIFF"
+name = "Git Diff of Two Trees with Its Defaults (Git 2.43.0)"
+citation = "Git 2.43.0: git-diff(1), diff-format(5), diff-generate-patch, diff-options (https://github.com/git/git/tree/v2.43.0/Documentation); its xdiff library (xdiff/xprepare.c, xdiffi.c, xemit.c, xutils.c) and diffcore rename detection (diffcore-rename.c, diffcore-delta.c) (https://github.com/git/git/tree/v2.43.0)"
+artifact = "catalogs/git/git-diff.json"
+checksum = "2199d60a42bbd2a80a6d98928de185d51681e4f6dad6417313ef1ff96f4ac64e"
+statement = "git diff pairs two trees' paths by name with raw status letters A, D, M, R and T, finds renames exactly by blob, then by unique basename, then by span-hash similarity of at least 50%, and writes Myers hunks with the indent heuristic, three lines of context and a function line in the unified format."
+realized_by = ["VE-90"]
+
+[[authority]]
+id = "AUTH-DEFLATE-GZIP"
+name = "DEFLATE 1.3 and GZIP 4.3 (RFC 1951, RFC 1952), with Zopfli's encoder method"
+citation = "P. Deutsch, RFC 1951 DEFLATE Compressed Data Format Specification version 1.3 (https://www.rfc-editor.org/rfc/rfc1951) and RFC 1952 GZIP file format specification version 4.3 (https://www.rfc-editor.org/rfc/rfc1952); J. Alakuijala and L. Vandevenne, Data compression using Zopfli, Google, 2013 (https://github.com/google/zopfli); zlib deflate.h match hashing (https://github.com/madler/zlib)"
+artifact = "catalogs/deflate/deflate-format.json"
+checksum = "c09ff97ac429de91b92cf67878b47552a93d2c9126a59398abf14295586f9768"
+statement = "A DEFLATE stream is a series of stored, fixed-Huffman or dynamic-Huffman blocks of literals and length-distance pairs within a 32 KiB window, each dynamic block carrying its own run-length coded code lengths; a gzip member wraps one such stream in a 10-byte header, a CRC-32 and the input length. Any parse of the input is a valid stream, so an encoder may search for the cheapest one."
+realized_by = ["VE-91"]
+
+[[authority]]
+id = "AUTH-KHRONOS-GLTF2-FORMAT"
+name = "Khronos glTF 2.0 core format (ISO/IEC 12113:2022)"
+citation = "Khronos Group, glTF 2.0 Specification, ISO/IEC 12113:2022, sections 3 and 4 and the JSON schema (https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html, https://github.com/KhronosGroup/glTF/tree/main/specification/2.0/schema)"
+artifact = "catalogs/khronos/gltf2-format.json"
+checksum = "4aae3ecd7fd81145c30c77fe9c377702e246b045488b8bb605789f2ecb5bf81a"
+statement = "A glTF 2.0 asset is a JSON document, alone or as the first chunk of a little-endian GLB container whose optional second chunk holds the binary buffer; accessors read typed elements of a component type and an element type from buffer views, with an optional byte stride, normalization of integer components and sparse substitution, and meshes, materials, nodes, skins and animations refer to each other by index, with the defaults the specification fixes."
+realized_by = ["VE-92"]

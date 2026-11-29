@@ -1,0 +1,20 @@
+{
+  "spec": "verdant/service-slice/1",
+  "from": "stitch://verdant/engine",
+  "capsuleKappa": "3418933628a495f2286f0d3f731f297709a576136db577040c1d02805daa4e69",
+  "commit": "ae79e0424ddbe2672731e3184b3ac493f0c4d9ff",
+  "files": [
+    {
+      "path": "model/ids.toml",
+      "blob": "7b61c93f1663503d980009c7dbdf66f67cc6d5bb"
+    },
+    {
+      "path": "model/authorities.toml",
+      "blob": "f45db945c7550610a0238773077e1cf329f6fb91"
+    },
+    {
+      "path": "site/generated/release-ledger.json",
+      "blob": "70d86ce49ebda8d4e9ecce6416e2b797754ea8ea"
+    }
+  ]
+}

@@ -58,7 +58,7 @@ max_unlifted_workspace_modules = 0
 
 [frontier_ratchet]
 frontier_register = "frontier.toml"
-frontier_rust_tree_sha256 = "5860f627e9c064813a7c8c47b85908880040d3c0bbecf13e73f170a2026a9552"
+frontier_rust_tree_sha256 = "a33583e8210721b8a5edbe283637dae0191a79dfd7062a7ef5ae0e632f0163da"
 min_lifted_functions = 621
 max_residue_functions = 1147
 max_uncertified_functions = 1301
@@ -73,7 +73,7 @@ max_release_capsule_bytes = 761856
 max_handwritten_rust_file_lines = 1145
 rust_line_exclude = ["crates/verdant-tensor/src/prism_kernel.rs"]
 js_surface_roots = ["site"]
-js_line_exclude_prefixes = ["site/vendor/", "site/crates/", "site/import/", "site/prover/"]
+js_line_exclude_prefixes = ["site/vendor/", "site/crates/", "site/import/", "site/prover/", "site/register/"]
 max_js_file_lines = 850
 
 [[stratum_module]]

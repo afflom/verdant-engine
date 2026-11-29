@@ -958,7 +958,7 @@ Feature: engine
   Scenario: The kernel Pages serves is the kernel a local pack measures, under its ceiling
     Given the distilled Verdant site Pages ships, with app.holo, the page shell and the Browser 3D Starter, and catalogs/deflate/deflate-format.json
     When Verdant packs its release
-    Then the kernel holds app.holo and no page shell, starter or other service files, pins eight service Prisms the frame rebuilds, and fits max_release_capsule_bytes
+    Then the kernel holds app.holo and no page shell, starter or other service files, pins nine service Prisms the frame rebuilds, and fits max_release_capsule_bytes
     And a site missing app.holo or a service part and a kernel over the ceiling are each refused with the pack's answer
 
   @VE-93 @build
@@ -993,6 +993,12 @@ Feature: engine
     Then every file under site/prover hashes to the Git blob id its slice names and no other file is there, the prover Prism carries each byte for byte, and the kernel pins stitch://verdant/prover
     And the forge view answers the gate's capsule/<prismpm kappa>/<commit>/ paths from the slice, refusing another capsule, commit or ref, a path outside the prefix, an unnamed file and bytes that are not the named blob
 
+  @VE-98 @build
+  Scenario: The engine's ID register at one of its commits is a slice served as its own Prism
+    Given site/register/source.json naming stitch://verdant/engine's capsule kappa, a commit of this history and the Git blob ids of model/ids.toml, model/authorities.toml and site/generated/release-ledger.json there
+    When Verdant packs its release
+    Then every file under site/register hashes to the Git blob id its slice names and no other file is there, the register Prism carries each byte for byte, and the kernel pins stitch://verdant/register
+
   @VE-92 @build @rejects
   Scenario: Verdant reads glTF 2.0 with its own reader and the kernel's WebAssembly carries no gltf crate
     Given an HD domain scene and a skinned character exported to GLB, and catalogs/khronos/gltf2-format.json
@@ -1002,9 +1008,9 @@ Feature: engine
 
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
-    Given the distilled Verdant site with its studio, catalogs, demo, docs, forge, starter, import and prover parts
+    Given the distilled Verdant site with its studio, catalogs, demo, docs, forge, starter, import, prover and register parts
     When Verdant packs its release
-    Then the kernel capsule holds no service part, carries a pin for each of the eight service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
+    Then the kernel capsule holds no service part, carries a pin for each of the nine service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
 
   @VE-85 @build @rejects
   Scenario: The kernel catalog admits only what the kernel's own Observer verified, with no key
