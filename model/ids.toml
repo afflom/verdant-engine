@@ -1064,6 +1064,12 @@ suite = "engine"
 statement = "A write to a Verdant-hosted Git history creates a branch as git branch <new> <start-point> does: given from, the new commit's parent is the head of the branch from names, the new branch is added at that commit and every other ref is unchanged, both in Verdant and in the forge page's WebAssembly build, which give the same capsule; a from for a branch that already exists, a missing from, a write on a branch that does not exist, and every name git check-ref-format refuses are each refused (AUTH-GIT-OBJECT-FORMAT)"
 
 [[id]]
+id = "VE-96"
+level = "build"
+suite = "engine"
+statement = "The forge view serves any history this origin holds at ./capsule/<kappa>/<commit or ref>/<path>, so a page in one held history imports another's modules on the same origin: a ref is matched as the longest ref name the path starts with and a commit must be the head of one of the capsule's refs, each other history opens once in its own instance of the commit module, and a commit that heads no ref, a path no ref starts, an unsafe path and a capsule not held are each refused (AUTH-STITCH-SELF-HOSTING)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

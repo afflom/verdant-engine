@@ -618,6 +618,7 @@ impl OpenHistory {
         self.closure.objects = self.entries.len();
         self.closure.commits += 1;
         self.closure.gitlinks += t.gitlinks;
+        self.closure.refs = self.history.refs.len();
         Ok(t.commit)
     }
 

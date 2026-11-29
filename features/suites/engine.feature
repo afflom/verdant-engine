@@ -980,6 +980,12 @@ Feature: engine
     Then the new branch's commit has main's head as its parent, main is unchanged, Git accepts the history, and both give the same capsule
     And from on an existing branch, a missing from, a write on a branch that does not exist, and every name git check-ref-format refuses are each refused
 
+  @VE-96 @build @rejects
+  Scenario: The forge view serves a page another held history's modules
+    Given a hosted history with main and refs/heads/claude/browser-kernel-stack held by the forge
+    When the view resolves capsule/<kappa>/<ref or commit>/<path> requests against it
+    Then a ref path serves that ref's file, the longest ref wins, main does not serve the branch's file, a ref's head commit serves its file, and a commit that heads no ref and a path no ref starts are each refused
+
   @VE-92 @build @rejects
   Scenario: Verdant reads glTF 2.0 with its own reader and the kernel's WebAssembly carries no gltf crate
     Given an HD domain scene and a skinned character exported to GLB, and catalogs/khronos/gltf2-format.json

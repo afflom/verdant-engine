@@ -163,5 +163,10 @@ export function createForge({ wasm, store = createKernelStore() }) {
     return call("vcs_diff", { from: commit(from), to: commit(to) }).reply.paths;
   }
 
-  return { open: openHistory, read, list, tree, write, diff };
+  // The refs of a held history at `capsuleKappa`, as its pin names them.
+  async function refs(capsuleKappa) {
+    return { ...(await pinOf(capsuleKappa)).refs };
+  }
+
+  return { open: openHistory, read, list, tree, write, diff, refs };
 }

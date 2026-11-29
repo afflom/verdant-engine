@@ -327,7 +327,7 @@ fn a_browser_write_grows_a_large_pack_in_place_ve_94() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// `VE-95`: a write creates a branch at the head of another, as `git branch <new> <from>` does,
+/// `VE-95`, `VE-96`: a write creates a branch at the head of another, as `git branch <new> <from>` does,
 /// in Verdant and in the browser alike, and refuses a name Git refuses.
 #[test]
 fn a_write_creates_a_branch_from_another_ve_95() {
@@ -440,6 +440,7 @@ fn a_write_creates_a_branch_from_another_ve_95() {
         .expect("host");
     let d = scratch("branch-forge");
     std::fs::write(d.join("pin.json"), parent.to_json().unwrap()).unwrap();
+    std::fs::write(d.join("expected.json"), pin.to_json().unwrap()).unwrap();
     for s in &parent_shards[..4] {
         std::fs::write(
             d.join(format!("shard-{}.stch", s.index)),

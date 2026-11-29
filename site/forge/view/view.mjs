@@ -1,9 +1,10 @@
 // The forge view (VE-89): opens a page out of a history this origin holds, at
 // ?capsule=<kappa>&branch=<ref>&path=<file>. Its service worker answers every request under
 // ./tree/<commit>/ from this page's open history, read through the engine's commit module, so the
-// page's own module imports resolve inside the same tree, on this origin, with its OPFS.
+// page's own module imports resolve inside the same tree, on this origin, with its OPFS; and every
+// request under ./capsule/<kappa>/<commit or ref>/ from that held history (VE-96).
 import { createForge, loadForgeWasm } from "../forge.mjs";
-import { viewRead } from "./view-read.mjs";
+import { capsuleAt, viewRead } from "./view-read.mjs";
 
 const log = document.getElementById("log");
 const q = new URLSearchParams(location.search);
@@ -12,11 +13,39 @@ try {
   const forge = createForge({ wasm: await loadForgeWasm() });
   const tree = await forge.tree(capsule, q.get("branch") || "refs/heads/main");
   globalThis.verdantForge = forge;
-  navigator.serviceWorker.addEventListener("message", (e) => {
+  // Each other held history a page imports from (./capsule/<kappa>/...) opens once, in its own
+  // instance of the commit module, from this origin's store (VE-96).
+  const held = new Map([[capsule, Promise.resolve(forge)]]);
+  const forgeOf = (kappa) => {
+    if (!held.has(kappa)) {
+      const opening = (async () => {
+        const f = createForge({ wasm: await loadForgeWasm() });
+        await f.open(kappa);
+        return f;
+      })();
+      opening.catch(() => held.delete(kappa));
+      held.set(kappa, opening);
+    }
+    return held.get(kappa);
+  };
+  const answer = async (d) => {
+    if (d.capsule === undefined) return viewRead(forge, tree.commit, d.commit, d.path);
+    if (!/^[0-9a-f]{64}$/.test(d.capsule)) return { status: 400, error: "not a capsule kappa" };
+    let other;
+    try {
+      other = await forgeOf(d.capsule);
+    } catch (err) {
+      return { status: 404, error: `capsule ${d.capsule} is not held here: ${err?.message || err}` };
+    }
+    const at = capsuleAt(await other.refs(d.capsule), d.at);
+    if (at.status !== 200) return at;
+    return { ...viewRead(other, at.commit, at.commit, at.path), commit: at.commit };
+  };
+  navigator.serviceWorker.addEventListener("message", async (e) => {
     if (e.data?.type !== "VERDANT_VIEW_READ") return;
     let reply;
     try {
-      reply = viewRead(forge, tree.commit, e.data.commit, e.data.path);
+      reply = await answer(e.data);
     } catch (err) {
       reply = { status: 500, error: String(err?.message || err) };
     }
