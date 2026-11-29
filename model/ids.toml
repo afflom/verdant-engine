@@ -1016,6 +1016,12 @@ suite = "engine"
 statement = "A change is committed inside Verdant on a Verdant-hosted Git history: changed files become blobs, every tree on their paths is rewritten in Git's entry order with emptied directories dropped and file modes kept, the commit names the new tree and the branch's current commit as its one parent, the new objects are appended to the pack after every existing entry with its count and SHA-1 trailer rewritten, only the branch moves, and the history is re-pinned; Git accepts every object and computes the same tree, and a tag or unknown ref, a missing file, an unsafe path, a path through a file or onto a directory, a change to nothing and an identity that is not <name> <<address>> are each refused (AUTH-GIT-OBJECT-FORMAT)"
 
 [[id]]
+id = "VE-88"
+level = "build"
+suite = "engine"
+statement = "A maintainer's Prism ID signs each new pin of a Verdant-hosted history (identity/pin-signature.mjs, verdant/pin-signature/1): a prism/identity/4 verdant/pin/1 action addressed to the history's Verdant name over its name, capsule kappa, head ref, head commit and the capsule kappa of the pin it follows, carrying the id's log so it is checked as of its signing with no relay; a signature by another id, over another capsule or parent, edited after signing, or made by a device the id removed is refused (AUTH-STITCH-SELF-HOSTING)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

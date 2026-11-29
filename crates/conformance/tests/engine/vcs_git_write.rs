@@ -111,6 +111,28 @@ fn a_change_is_committed_on_a_hosted_history_inside_verdant_ve_87() {
     let back = VerdantGitHistory::recover(&shards[4..], &pin).expect("recover");
     assert_eq!(back, next);
 
+    // VE-88: the maintainer's Prism id signs the new pin and the pin it follows.
+    let (_, parent) = history
+        .host("stitch://verdant/ve87-sample", 4, 8, vec![])
+        .expect("host parent");
+    let pin_dir = scratch("pin");
+    std::fs::write(pin_dir.join("pin.json"), pin.to_json().unwrap()).unwrap();
+    let o = Command::new("node")
+        .current_dir(super::repo_root())
+        .arg("crates/conformance/tests/engine/check-pin-signature.mjs")
+        .arg(pin_dir.join("pin.json"))
+        .arg(&parent.capsule_kappa)
+        .output()
+        .expect("run check-pin-signature.mjs");
+    assert!(
+        o.status.success()
+            && String::from_utf8_lossy(&o.stdout)
+                .contains("pin-signature: VERIFIED stitch://verdant/ve87-sample"),
+        "pin signature check failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+
     // Git accepts every object, and making the same change with Git gives the same tree.
     let bare = scratch("bare");
     back.write_bare_repository(&bare).expect("export");
@@ -180,7 +202,7 @@ fn a_change_is_committed_on_a_hosted_history_inside_verdant_ve_87() {
         );
     }
 
-    for d in [src, bare] {
+    for d in [src, bare, pin_dir] {
         let _ = std::fs::remove_dir_all(d);
     }
 }

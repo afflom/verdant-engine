@@ -104,7 +104,7 @@ citation = "afflom/stitch (identity/stitch.lock commit 68a9222a); RFC 2104 HMAC-
 artifact = "catalogs/governance/stitch-self-hosting.json"
 checksum = "06d6593e8d813a82ea1ca78e674e8d4224df0116bbdfb2e0685946d371b6c669"
 statement = "Zero-account Prism-ID boundary encryption, k-of-n systematic Reed-Solomon erasure coding across multiple independent origins and public-benefit Stitch carriers, reciprocal WebRTC peer seeding, monotonic quorum release pointers, budgeted peer admission, in-Verdant PROV-O Merkle revision control, live RFC 2789 Cargo Sparse Registry, and Zenodo archival provide uniform CIA guarantees without requiring external user accounts or non-GitHub commercial cloud registrations."
-realized_by = ["VE-43", "VE-44", "VE-46", "VE-47", "VE-48", "VE-49", "VE-51", "VE-54", "VE-60", "VE-70", "VE-72", "VE-74", "VE-77", "VE-78", "VE-79", "VE-80", "VE-83", "VE-84", "VE-85", "VE-86"]
+realized_by = ["VE-43", "VE-44", "VE-46", "VE-47", "VE-48", "VE-49", "VE-51", "VE-54", "VE-60", "VE-70", "VE-72", "VE-74", "VE-77", "VE-78", "VE-79", "VE-80", "VE-83", "VE-84", "VE-85", "VE-86", "VE-88"]
 
 [[authority]]
 id = "AUTH-SEMVER-CHANGE-KPI"

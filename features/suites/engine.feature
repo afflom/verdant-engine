@@ -935,6 +935,12 @@ Feature: engine
     When Verdant commits a new nested file, a change to the executable file and the removal of the directory's only file on main, hosts the result 4 of 8 and recovers it from the parity shards alone
     Then git fsck --strict passes, the commit's parent is the old head and its author is the given identity, Git computes the same tree for the same change, the file mode is kept, the tag is unmoved, and a tag or unknown ref, a missing file, an unsafe path, a path through a file or onto a directory, a change to nothing and a bad identity are each refused
 
+  @VE-88 @build
+  Scenario: A maintainer's Prism ID signs each new pin of a Verdant-hosted history
+    Given the pin of a history after a change committed inside Verdant, the pin it follows, and a maintainer's Prism ID
+    When the maintainer signs the new pin naming the pin it follows
+    Then the signature verifies as the maintainer's, and a signature by another id, over another capsule or parent, edited after signing, or made by a device the id removed is each refused
+
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
     Given the distilled Verdant site with its studio, catalogs, demo and docs parts
