@@ -965,7 +965,7 @@ Feature: engine
   Scenario: The repository import page is a slice of a hosted history served as its own Prism
     Given site/import/source.json naming Verdant Studio's capsule kappa, a commit and each sliced file's path and Git blob id
     When Verdant packs its release
-    Then every file under site/import hashes to the Git blob id its slice names and no other file is there, and the kernel pins stitch://verdant/import
+    Then every file under site/import hashes to the Git blob id its slice names and no other file is there, the kernel pins stitch://verdant/import, and the import Prism rebuilt from its parity shards carries each sliced file as that same blob
 
   @VE-94 @build
   Scenario: A browser write grows a large history's pack in place

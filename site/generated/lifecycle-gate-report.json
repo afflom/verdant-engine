@@ -33,7 +33,7 @@
       "owningManagerId": "mgr-observer-executive",
       "category": "in-process",
       "passed": true,
-      "durationMs": 6,
+      "durationMs": 9,
       "detail": "valid=true entries=16 violations=0"
     },
     {
@@ -57,7 +57,7 @@
       "owningManagerId": "mgr-knowledge-provenance",
       "category": "in-process",
       "passed": true,
-      "durationMs": 0,
+      "durationMs": 1,
       "detail": "fidelity_open=0 frontier_valid=true"
     },
     {
@@ -69,5 +69,5 @@
       "detail": "total=267 (rust=111, test=30, lex=72, feature=3, model=20, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "41c23320b870a51e021bd876a9936cecac3632315121e16feb6089d7933e0e0f"
+  "reportKappaHex": "ef5bb0277343ea15ad3caca8be607a5035d378deb7963a95a043c9b9867a3def"
 }

@@ -288,4 +288,44 @@ fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93(
         "site/import holds a file its slice does not name"
     );
     assert!(SERVICE_PRISM_PARTS.contains(&"import"));
+
+    // The import Prism a release packs carries each sliced file byte for byte.
+    use verdant_core::network::{ReedSolomonStitchCodec, StitchRsShard};
+    let ch = VerdantOperatorChannel::new("sunspire-regatta").expect("operator channel");
+    let rel = std::env::temp_dir().join(format!("verdant-ve93-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&rel);
+    let pin = ch
+        .pack_repo_release_capsule(&root, "2.22.4", 38, &rel, vec![], "stitch://verdant/studio")
+        .expect("pack release");
+    let holo = std::fs::read(rel.join(format!("verdant-v{}.holo", pin.release_version))).unwrap();
+    let kernel = VerdantReleaseCapsule::verify_and_unpack(&holo).expect("kernel capsule");
+    let pins: serde_json::Value =
+        serde_json::from_slice(&kernel.payloads[SERVICE_PINS_PATH]).expect("service pins");
+    let import = &pins["import"];
+    assert_eq!(import["name"], "stitch://verdant/import");
+    let k = import["dataShardsK"].as_u64().unwrap() as usize;
+    let parity: Vec<StitchRsShard> = import["shardFiles"].as_array().unwrap()[k..]
+        .iter()
+        .map(|f| {
+            let raw = std::fs::read(rel.join("shards").join(f.as_str().unwrap())).unwrap();
+            StitchRsShard::from_binary_stch2(&raw).unwrap()
+        })
+        .collect();
+    let service = VerdantReleaseCapsule::verify_and_unpack(
+        &ReedSolomonStitchCodec::recover_k_of_n(&parity).expect("recover import"),
+    )
+    .expect("import capsule");
+    for f in slice["files"].as_array().unwrap() {
+        let path = format!("import/{}", f["path"].as_str().unwrap());
+        let bytes = service
+            .payloads
+            .get(&path)
+            .unwrap_or_else(|| panic!("{path} not packed"));
+        assert_eq!(
+            Some(git_object_id(GitObjectKind::Blob, bytes).as_str()),
+            f["blob"].as_str(),
+            "the import Prism does not carry {path} byte for byte"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&rel);
 }

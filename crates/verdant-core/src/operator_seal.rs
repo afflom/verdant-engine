@@ -553,8 +553,11 @@ impl VerdantOperatorChannel {
                 Self::collect_distilled_site_tree(site_root, &p, out);
             } else if p.is_file() {
                 if let Ok(bytes) = std::fs::read(&p) {
-                    let payload = if rel_str.ends_with(".json") || rel_str.ends_with(".webmanifest")
-                    {
+                    // `import/` is a slice of another history named by Git blob id
+                    // (`site/import/source.json`), so it is carried byte for byte (`VE-93`).
+                    let payload = if rel_str.starts_with("import/") {
+                        bytes
+                    } else if rel_str.ends_with(".json") || rel_str.ends_with(".webmanifest") {
                         serde_json::from_slice::<serde_json::Value>(&bytes)
                             .and_then(|v| serde_json::to_vec(&v))
                             .unwrap_or(bytes)

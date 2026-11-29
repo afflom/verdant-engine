@@ -7,7 +7,7 @@
   "liveMetrics": {
     "wasmCoreBytes": 153244,
     "wasmUorcBytes": 1484179,
-    "releaseCapsuleBytes": 758009,
+    "releaseCapsuleBytes": 758012,
     "blankFrameBytes": 30379,
     "maxHandwrittenRustFileLines": 1145,
     "maxJsFileLines": 850,
@@ -222,15 +222,15 @@
       "citedAuthority": "AUTH-STITCH-SELF-HOSTING",
       "ratchetLayer": "surface-wasm",
       "priority": "continuous",
-      "currentValue": "verdant-uorc.wasm 1484179 B · .holo 758009 B · Blank Frame 30379 B (341 B headroom)",
+      "currentValue": "verdant-uorc.wasm 1484179 B · .holo 758012 B · Blank Frame 30379 B (341 B headroom)",
       "targetValue": "verdant-uorc.wasm <= 1560576 B and gzipped .holo <= 1.0 MiB",
       "summary": "Keep browser verdant-uorc.wasm ultra-lean (< 1.5 MiB) and drive gzipped .holo release capsules below 1.0 MiB for instant Blank Frame cold boots.",
       "concreteActions": [
         "Keep uorc-ncm-decode native-only and audit gltf-json / serde_json monomorphizations inside verdant-uorc.wasm.",
         "Maintain Blank Frame strictly under 30720 B with DecompressionStream('gzip')."
       ],
-      "kappaHex": "ed39bf598e2e3225af455b0388795586845928c6585f960535f122296f7beb70"
+      "kappaHex": "ede80cad000d5caf8ee2b0849a3e3f599b0a9fd502f1dbd7c4ed15c99c4273cc"
     }
   ],
-  "agendaKappaHex": "56c255895201812262c571272acf7164d952d8439975b5ea1b74203de4880169"
+  "agendaKappaHex": "f6aef90a838e5b442866e27f7227c456432901f0576141a8000ee4876cc18e68"
 }
