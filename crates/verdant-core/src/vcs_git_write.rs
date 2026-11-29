@@ -141,24 +141,47 @@ impl VerdantGitHistory {
         seconds: u64,
     ) -> Result<CommitTail, StitchCustodyError> {
         let (entries, _) = self.verified()?;
-        self.tail_with(&entries, branch, changes, message, identity, seconds)
+        self.tail_with(&entries, branch, None, changes, message, identity, seconds)
     }
 
+    /// The commit a new commit on `branch` follows. With no `from`, `branch` must be a branch of
+    /// this history. With `from`, `branch` is created at the head of the branch `from` names, as
+    /// `git branch <branch> <from>` does: it must be a well-formed branch name the history does
+    /// not have yet (git-check-ref-format(1), `refFormat` in `AUTH-GIT-OBJECT-FORMAT`).
+    fn parent_of(&self, branch: &str, from: Option<&str>) -> Result<String, StitchCustodyError> {
+        let head_of = |name: &str| {
+            self.refs
+                .get(name)
+                .filter(|_| name.starts_with(BRANCH_PREFIX))
+                .cloned()
+                .ok_or_else(|| refuse(format!("`{name}` is not a branch of this history")))
+        };
+        match from {
+            None => head_of(branch),
+            Some(from) => {
+                if self.refs.contains_key(branch) {
+                    return Err(refuse(format!(
+                        "`{branch}` already exists; a write names `from` only to create a branch"
+                    )));
+                }
+                check_branch_name(branch)?;
+                head_of(from)
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn tail_with(
         &self,
         entries: &BTreeMap<String, super::PackEntry>,
         branch: &str,
+        from: Option<&str>,
         changes: &[GitFileChange],
         message: &str,
         identity: &str,
         seconds: u64,
     ) -> Result<CommitTail, StitchCustodyError> {
-        let parent = self
-            .refs
-            .get(branch)
-            .filter(|_| branch.starts_with("refs/heads/"))
-            .ok_or_else(|| refuse(format!("`{branch}` is not a branch of this history")))?
-            .clone();
+        let parent = self.parent_of(branch, from)?;
         let identity = identity.trim();
         if identity.contains(['\n', '\0']) || !identity.ends_with('>') || !identity.contains(" <") {
             return Err(refuse(format!(
@@ -282,7 +305,23 @@ impl VerdantGitHistory {
         identity: &str,
         seconds: u64,
     ) -> Result<(Self, String), StitchCustodyError> {
-        let t = self.commit_tail(branch, changes, message, identity, seconds)?;
+        self.commit_changes_from(branch, None, changes, message, identity, seconds)
+    }
+
+    /// [`Self::commit_changes`] on a new `branch` when `from` is given: the commit's parent is the
+    /// head of the branch `from` names, and `branch` is added at the new commit, every other ref
+    /// unchanged.
+    pub fn commit_changes_from(
+        &self,
+        branch: &str,
+        from: Option<&str>,
+        changes: &[GitFileChange],
+        message: &str,
+        identity: &str,
+        seconds: u64,
+    ) -> Result<(Self, String), StitchCustodyError> {
+        let (entries, _) = self.verified()?;
+        let t = self.tail_with(&entries, branch, from, changes, message, identity, seconds)?;
         let next = Self {
             pack: append_to_pack(&self.pack, t.objects, &t.tail)?,
             refs: t.refs,
@@ -309,6 +348,69 @@ pub struct CommitTail {
     pub added: Vec<(String, GitObjectKind, usize)>,
     /// Gitlink entries the new trees list.
     pub gitlinks: usize,
+}
+
+/// `refs/heads/`: where branches live (gitrepository-layout(5)).
+const BRANCH_PREFIX: &str = "refs/heads/";
+
+/// Refuses a branch name git-check-ref-format(1) refuses, by the `refFormat` rules of the locked
+/// `AUTH-GIT-OBJECT-FORMAT` catalog.
+pub fn check_branch_name(name: &str) -> Result<(), StitchCustodyError> {
+    let catalog: serde_json::Value = serde_json::from_str(super::LOCKED_GIT_OBJECT_FORMAT_JSON)
+        .map_err(|e| refuse(format!("read the Git ref format: {e}")))?;
+    let rules = &catalog["refFormat"];
+    let text = |k: &str| rules[k].as_str().unwrap_or_default();
+    let list = |k: &str| -> Vec<&str> {
+        rules[k]
+            .as_array()
+            .map(|a| a.iter().filter_map(serde_json::Value::as_str).collect())
+            .unwrap_or_default()
+    };
+    let bad = |why: &str| {
+        Err(refuse(format!(
+            "`{name}` is not a branch name: {why} (git-check-ref-format(1))"
+        )))
+    };
+    let Some(short) = name.strip_prefix(text("branchPrefix")) else {
+        return bad("it is not under refs/heads/");
+    };
+    if short.is_empty() {
+        return bad("it names no branch");
+    }
+    if name.bytes().any(|b| b.is_ascii_control()) {
+        return bad("it holds a control byte");
+    }
+    if let Some(c) = name.chars().find(|c| text("forbiddenBytes").contains(*c)) {
+        return bad(&format!("it holds `{c}`"));
+    }
+    if let Some(q) = list("forbiddenSequences")
+        .into_iter()
+        .find(|q| name.contains(q))
+    {
+        return bad(&format!("it holds `{q}`"));
+    }
+    if list("mayNotBe").contains(&name) {
+        return bad("it is a reserved name");
+    }
+    if let Some(e) = list("mayNotEndWith")
+        .into_iter()
+        .find(|e| name.ends_with(e))
+    {
+        return bad(&format!("it ends with `{e}`"));
+    }
+    let (start, end) = (
+        text("componentMayNotStartWith"),
+        text("componentMayNotEndWith"),
+    );
+    if short
+        .split('/')
+        .any(|c| c.is_empty() || c.starts_with(start) || c.ends_with(end))
+    {
+        return bad(&format!(
+            "a component is empty, starts with `{start}` or ends with `{end}`"
+        ));
+    }
+    Ok(())
 }
 
 /// The pack with `tail` appended after every existing entry, its count set to `objects`, and its
@@ -461,9 +563,29 @@ impl OpenHistory {
         identity: &str,
         seconds: u64,
     ) -> Result<String, StitchCustodyError> {
-        let t =
-            self.history
-                .tail_with(&self.entries, branch, changes, message, identity, seconds)?;
+        self.commit_from(branch, None, changes, message, identity, seconds)
+    }
+
+    /// [`Self::commit`], creating `branch` at the head of `from` when `from` is given (see
+    /// [`VerdantGitHistory::commit_changes_from`]).
+    pub fn commit_from(
+        &mut self,
+        branch: &str,
+        from: Option<&str>,
+        changes: &[GitFileChange],
+        message: &str,
+        identity: &str,
+        seconds: u64,
+    ) -> Result<String, StitchCustodyError> {
+        let t = self.history.tail_with(
+            &self.entries,
+            branch,
+            from,
+            changes,
+            message,
+            identity,
+            seconds,
+        )?;
         let pack = &mut self.history.pack;
         // Grow the pack by exactly the new objects: a doubling growth of a large history would
         // need twice its size at once, past what a 32-bit WebAssembly memory can hold (`VE-94`).

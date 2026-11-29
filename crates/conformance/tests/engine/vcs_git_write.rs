@@ -326,3 +326,153 @@ fn a_browser_write_grows_a_large_pack_in_place_ve_94() {
     let _ = std::fs::remove_dir_all(&src);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// `VE-95`: a write creates a branch at the head of another, as `git branch <new> <from>` does,
+/// in Verdant and in the browser alike, and refuses a name Git refuses.
+#[test]
+fn a_write_creates_a_branch_from_another_ve_95() {
+    use verdant_core::vcs_git::check_branch_name;
+    let src = scratch("branch");
+    git(&src, &["init", "-q", "-b", "main"]);
+    git(&src, &["config", "user.email", "ve95@example.org"]);
+    git(&src, &["config", "user.name", "VE-95"]);
+    std::fs::write(src.join("a.txt"), "one\n").unwrap();
+    git(&src, &["add", "."]);
+    git(&src, &["commit", "-qm", "one"]);
+    let refs = text(
+        &src,
+        &[
+            "for-each-ref",
+            "--format=%(objectname) %(refname)",
+            "refs/heads",
+        ],
+    );
+    let ids: String = text(&src, &["rev-list", "--objects", "--all"])
+        .lines()
+        .map(|l| format!("{}\n", l.split(' ').next().unwrap()))
+        .collect();
+    let mut po = Command::new("git")
+        .current_dir(&src)
+        .args(["pack-objects", "--stdout", "-q"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    po.stdin.take().unwrap().write_all(ids.as_bytes()).unwrap();
+    let pack = po.wait_with_output().unwrap().stdout;
+    let (history, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").expect("import");
+    let main = history.refs["refs/heads/main"].clone();
+    let branch = "refs/heads/claude/browser-kernel-stack";
+    let changes = vec![("b.txt".to_string(), Some(b"two\n".to_vec()))];
+    let who = "Verdant Observer <stitch://verdant/observer>";
+    let (next, commit) = history
+        .commit_changes_from(
+            branch,
+            Some("refs/heads/main"),
+            &changes,
+            "Branch\n",
+            who,
+            1_764_374_400,
+        )
+        .expect("commit on a new branch");
+    assert_eq!(next.refs["refs/heads/main"], main, "main moved");
+    assert_eq!(next.refs[branch], commit);
+
+    // Refusals: an existing branch named with `from`, a missing `from`, and names Git refuses.
+    assert!(history
+        .commit_changes_from(
+            "refs/heads/main",
+            Some("refs/heads/main"),
+            &changes,
+            "x\n",
+            who,
+            1
+        )
+        .is_err());
+    assert!(history
+        .commit_changes_from(branch, Some("refs/heads/gone"), &changes, "x\n", who, 1)
+        .is_err());
+    assert!(history
+        .commit_changes(branch, &changes, "x\n", who, 1)
+        .is_err());
+    let names = [
+        "refs/heads/claude/browser-kernel-stack",
+        "refs/heads/feature-1",
+        "refs/heads/a..b",
+        "refs/heads/x.lock",
+        "refs/heads/.hidden",
+        "refs/heads/a b",
+        "refs/heads/a~1",
+        "refs/heads/a^",
+        "refs/heads/a:b",
+        "refs/heads/a?",
+        "refs/heads/a*",
+        "refs/heads/a[",
+        "refs/heads/a\\b",
+        "refs/heads/a@{1}",
+        "refs/heads/a//b",
+        "refs/heads/a/",
+        "refs/heads/a.",
+        "refs/heads/@",
+        "refs/heads/a\tb",
+        "refs/tags/v1",
+    ];
+    for n in names {
+        let git_ok = n.starts_with("refs/heads/")
+            && Command::new("git")
+                .args(["check-ref-format", n])
+                .status()
+                .unwrap()
+                .success();
+        assert_eq!(
+            check_branch_name(n).is_ok(),
+            git_ok,
+            "{n}: Verdant and git check-ref-format disagree"
+        );
+    }
+
+    // The browser forge makes the same branch and gives the same capsule.
+    let (parent_shards, parent) = history
+        .host("stitch://verdant/ve95-branch", 4, 8, vec![])
+        .expect("host parent");
+    let (_, pin) = next
+        .host("stitch://verdant/ve95-branch", 4, 8, vec![])
+        .expect("host");
+    let d = scratch("branch-forge");
+    std::fs::write(d.join("pin.json"), parent.to_json().unwrap()).unwrap();
+    for s in &parent_shards[..4] {
+        std::fs::write(
+            d.join(format!("shard-{}.stch", s.index)),
+            s.to_binary_stch2(),
+        )
+        .unwrap();
+    }
+    let o = Command::new("node")
+        .current_dir(super::repo_root())
+        .arg("crates/conformance/tests/engine/check-forge-branch.mjs")
+        .arg(&d)
+        .arg(&pin.capsule_kappa)
+        .output()
+        .expect("run check-forge-branch.mjs");
+    assert!(
+        o.status.success()
+            && String::from_utf8_lossy(&o.stdout)
+                .contains("forge-branch: VERIFIED stitch://verdant/ve95-branch"),
+        "forge branch write failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+
+    // Git agrees: the new branch's parent is main, and main is where it was.
+    let bare = scratch("branch-bare");
+    next.write_bare_repository(&bare).expect("export");
+    git(&bare, &["fsck", "--full", "--strict"]);
+    assert_eq!(
+        text(&bare, &["rev-parse", "claude/browser-kernel-stack^"]),
+        main
+    );
+    assert_eq!(text(&bare, &["rev-parse", "main"]), main);
+    for p in [&src, &d, &bare] {
+        let _ = std::fs::remove_dir_all(p);
+    }
+}

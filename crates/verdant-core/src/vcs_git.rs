@@ -1046,7 +1046,7 @@ impl VerdantGitHistory {
 
 #[path = "vcs_git_write.rs"]
 mod write;
-pub use write::{append_to_pack, CommitTail, GitFileChange, OpenHistory};
+pub use write::{append_to_pack, check_branch_name, CommitTail, GitFileChange, OpenHistory};
 
 #[path = "vcs_git_diff.rs"]
 mod diff;

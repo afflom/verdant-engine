@@ -4,10 +4,10 @@ spec = "verdant/self-host-ratchet-manifest/1"
 generator = "verdant-operator-ratchet-lift"
 version = "2.22.4"
 release_epoch = 38
-source_commit_kappa = "62c6c5a14e6f8a481186280a752c1828db1439aeb6c6305ac483897ddf7297c9"
-source_tree_root_sha256 = "2af4f5807d4d73d876094e3098a35154fa4acc725e336bab7a5a44bba25d7db4"
-immutability_seal_root_sha256 = "847c6a7cfdadecf88fca987c36e1d0c43a1dd00a68fe48ca5022814e811e4621"
-release_capsule_sha256 = "7bd8ddd1583de1467cd2ecfecc82f7d098db12c5a933727dfdb31090e5073bfe"
+source_commit_kappa = "74b31aab8b4a045ca3cc42be5c12dd1e656deb4aa174acbb222b50f2ff3847f8"
+source_tree_root_sha256 = "536365510c35708350c4fba052154167177d3c6da705574e8daac3fb7c2a124c"
+immutability_seal_root_sha256 = "b5c574d33d8d828f5a04c976da9ed503ceda96b3a2ff44cb651155b800d7a563"
+release_capsule_sha256 = "25e0151b1cb5055f04f8b51e193528eb7b343fdcf46054fd6aebcae4bf35e8e1"
 unlifted_ui_files = 0
 unverified_frame_assets = 0
 user_required_external_accounts = 0
@@ -381,7 +381,7 @@ sha256 = "972494ab8ae9ea8d19d70cd3c8452cee246d59361b39143ec5953dc62bb477ba"
 [[lifted_module]]
 path = "crates/verdant-core/src/vcs_git.rs"
 category = "rust"
-sha256 = "d654afe9327668d3f63f1e08c5c6c7fc4fbe0b2adde4df3442df5ddc335c04e0"
+sha256 = "208246604b2ae0458b058c3f1e73f6dda461ed2d5c2431e82383e8efb42e9715"
 
 [[lifted_module]]
 path = "crates/verdant-core/src/vcs_git_diff.rs"
@@ -396,7 +396,7 @@ sha256 = "4ea1c4948a65903b84668858883fb129736a1728ae12191bcdd54855e2ecf15d"
 [[lifted_module]]
 path = "crates/verdant-core/src/vcs_git_write.rs"
 category = "rust"
-sha256 = "80885da5c0d0eb62dd0da3a5031118daa0ef0eaf0da076a5f8c114add27ae855"
+sha256 = "4c06f46af3a0091ae9ee440a3a090c8769761c0a76f6b9c86771bafb302d64f5"
 
 [[lifted_module]]
 path = "crates/verdant-core/src/vcs_studio.rs"
@@ -631,7 +631,7 @@ sha256 = "ed73c6e26b9201761b81c58b32b4c6842dab38e925722ec0e615d038b5f43eb2"
 [[lifted_module]]
 path = "crates/conformance/tests/engine/vcs_git_write.rs"
 category = "verification-test"
-sha256 = "e73fa23458310b19a8f89126827e01f4f45ae385a69ed6d17e89de31a1f19ff7"
+sha256 = "17ed739b77ebec0c7a9cafb32931f0dfbdf5e7b44710eecfcc9deed346288f3b"
 
 [[lifted_module]]
 path = "crates/conformance/tests/engine/world.rs"
@@ -1081,7 +1081,7 @@ sha256 = "9d26ca3eaa7ccad7aaea3e2bc023f66d8dfeda7f8baa0690f64d52bd7068bcb9"
 [[lifted_module]]
 path = "features/suites/engine.feature"
 category = "feature-suite"
-sha256 = "faca75a70cc4cbc3570e6a22c894f12f2f2205205871919ae30f09e74e6d8129"
+sha256 = "a1665d6abc85212397600ce0cc1a662a2dc1ac38ad38cf7f31f51183afae8e59"
 
 [[lifted_module]]
 path = "features/suites/fidelity.feature"
@@ -1111,7 +1111,7 @@ sha256 = "2199d60a42bbd2a80a6d98928de185d51681e4f6dad6417313ef1ff96f4ac64e"
 [[lifted_module]]
 path = "catalogs/git/git-object-format.json"
 category = "model-governance"
-sha256 = "fa40efbea125cd38136f6bcc1bdc7e5b213fe97eae01baddb388f35b50e37d1b"
+sha256 = "3ad26cf88df5b661cfeded43bcf6f9859d66afaa1ef458a4d356c7b41aba89cd"
 
 [[lifted_module]]
 path = "catalogs/governance/change-roadmap-kpi.json"
@@ -1166,7 +1166,7 @@ sha256 = "7d4e3c36e438491a505a85d5044e36074c67ce7948ea9cbf0d4480ec37d91df8"
 [[lifted_module]]
 path = "model/authorities.toml"
 category = "model-governance"
-sha256 = "732e62908922ef1d1247661bc2ce9f0c0c6615fa13f3118a84040f7cfeacc1c9"
+sha256 = "c41f283868bcb57f0e2198f9a1063b9c9a68fb26c07ab56372ad0debe90439b1"
 
 [[lifted_module]]
 path = "model/charter.md"
@@ -1176,7 +1176,7 @@ sha256 = "ffb9e3d60915570e6f34cdee81e0dd6a2ff965c70c39ea0ef11d41d479c462bb"
 [[lifted_module]]
 path = "model/ids.toml"
 category = "model-governance"
-sha256 = "740aec84c00b4c035ef092fb27b1023775e57968a4a8b7d4a4d3a044ec76a2e9"
+sha256 = "dc0e6f5e898bc6de2bfd071cc8e92c98b584dd4af4c910c6d8fdbed4fdfcd28b"
 
 [[lifted_module]]
 path = "model/ledger.toml"

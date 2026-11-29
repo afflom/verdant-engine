@@ -973,6 +973,13 @@ Feature: engine
     When the forge page commits one new file on main behind a passing gate
     Then the forge module's memory grows by less than the pack, and the new capsule equals the native commit and hosting of the same change
 
+  @VE-95 @build @rejects
+  Scenario: A write creates a branch from another
+    Given a hosted Git history with one branch, main, and the refFormat rules of catalogs/git/git-object-format.json
+    When a write puts a file on refs/heads/claude/browser-kernel-stack from refs/heads/main, natively and on the forge page
+    Then the new branch's commit has main's head as its parent, main is unchanged, Git accepts the history, and both give the same capsule
+    And from on an existing branch, a missing from, a write on a branch that does not exist, and every name git check-ref-format refuses are each refused
+
   @VE-92 @build @rejects
   Scenario: Verdant reads glTF 2.0 with its own reader and the kernel's WebAssembly carries no gltf crate
     Given an HD domain scene and a skinned character exported to GLB, and catalogs/khronos/gltf2-format.json

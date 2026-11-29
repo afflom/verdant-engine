@@ -41,7 +41,7 @@
       "owningManagerId": "mgr-change-release",
       "category": "in-process",
       "passed": true,
-      "durationMs": 0,
+      "durationMs": 1,
       "detail": "30379 B <= 30720 B"
     },
     {
@@ -69,5 +69,5 @@
       "detail": "total=267 (rust=111, test=30, lex=72, feature=3, model=20, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "ef5bb0277343ea15ad3caca8be607a5035d378deb7963a95a043c9b9867a3def"
+  "reportKappaHex": "07d69075e1dde923ae3cb5b53ba3badd57c4cca2cb02935b5b90d9c70802283b"
 }

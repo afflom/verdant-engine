@@ -67,7 +67,7 @@
       "vsmSystem": "VSM-S4",
       "viewpointId": "roadmap-kpi-strategy",
       "ownedFileCount": 7,
-      "maxFileLines": 1035,
+      "maxFileLines": 1042,
       "heaviestFile": "features/suites/engine.feature",
       "healthScorePermille": 1000
     },
@@ -232,5 +232,5 @@
       "kappaHex": "ede80cad000d5caf8ee2b0849a3e3f599b0a9fd502f1dbd7c4ed15c99c4273cc"
     }
   ],
-  "agendaKappaHex": "f6aef90a838e5b442866e27f7227c456432901f0576141a8000ee4876cc18e68"
+  "agendaKappaHex": "edbce0604faf5fbdc8291334584092d3aa5f96b1c52b7017a8727aa2ea083da4"
 }

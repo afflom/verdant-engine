@@ -1,7 +1,7 @@
 {
   "spec": "verdant/imported-authority-catalog/1",
   "authorityId": "AUTH-GIT-OBJECT-FORMAT",
-  "standard": "Git object, pack and repository formats as documented in Git 2.43.0: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1)",
+  "standard": "Git object, pack and repository formats as documented in Git 2.43.0: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1), git-check-ref-format(1)",
   "source": "https://github.com/git/git/tree/v2.43.0/Documentation",
   "license": "GPL-2.0-only (documentation cited, not copied)",
   "objectId": {
@@ -52,5 +52,17 @@
   "refs": {
     "kept": ["refs/heads/*", "refs/tags/*", "refs/pull/<number>/head"],
     "pullRequestHeads": "GitHub publishes each pull request's head as refs/pull/<number>/head; a squash merge leaves that head reachable only from it"
+  },
+  "refFormat": {
+    "source": "git-check-ref-format(1)",
+    "branchPrefix": "refs/heads/",
+    "forbiddenBytes": " ~^:?*[\\",
+    "forbiddenControl": "bytes below 0x20 and 0x7f",
+    "forbiddenSequences": ["..", "@{", "//"],
+    "componentMayNotStartWith": ".",
+    "componentMayNotEndWith": ".lock",
+    "mayNotEndWith": ["/", "."],
+    "mayNotBe": ["@"],
+    "newBranch": "a branch is created at the commit another branch names, as git branch <new> <start-point> does; an existing branch is not created again"
   }
 }

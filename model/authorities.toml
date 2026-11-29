@@ -154,11 +154,11 @@ realized_by = ["VTK-70"]
 [[authority]]
 id = "AUTH-GIT-OBJECT-FORMAT"
 name = "Git Object, Pack and Repository Formats (Git 2.43.0)"
-citation = "Git 2.43.0 Documentation: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1) (https://github.com/git/git/tree/v2.43.0/Documentation)"
+citation = "Git 2.43.0 Documentation: gitformat-loose(5), gitformat-pack(5), gitformat-index(5), gitrepository-layout(5), git-pack-objects(1), git-for-each-ref(1), git-check-ref-format(1) (https://github.com/git/git/tree/v2.43.0/Documentation)"
 artifact = "catalogs/git/git-object-format.json"
-checksum = "fa40efbea125cd38136f6bcc1bdc7e5b213fe97eae01baddb388f35b50e37d1b"
+checksum = "3ad26cf88df5b661cfeded43bcf6f9859d66afaa1ef458a4d356c7b41aba89cd"
 statement = "A Git object id is the SHA-1 of its type, decimal size, NUL and payload; commits name one tree and zero or more parents; a version 2 pack carries whole and delta entries under a SHA-1 trailer, and its version 2 index maps sorted ids to CRC-32s and offsets."
-realized_by = ["VE-82", "VE-83", "VE-87", "VE-89", "VE-93", "VE-94"]
+realized_by = ["VE-82", "VE-83", "VE-87", "VE-89", "VE-93", "VE-94", "VE-95"]
 
 [[authority]]
 id = "AUTH-GIT-DIFF"

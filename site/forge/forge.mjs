@@ -112,10 +112,13 @@ export function createForge({ wasm, store = createKernelStore() }) {
     };
   }
 
-  async function write({ capsuleKappa, branch = "refs/heads/main", puts = [], deletes = [], message, author, time = Math.floor(Date.now() / 1000), gates = [], sign = null }) {
+  // With `from`, `branch` is a new branch created at the head of the branch `from` names, as
+  // `git branch <branch> <from>` does (VE-95); without it, `branch` must already exist.
+  async function write({ capsuleKappa, branch = "refs/heads/main", from = null, puts = [], deletes = [], message, author, time = Math.floor(Date.now() / 1000), gates = [], sign = null }) {
     const { pin } = await openHistory(capsuleKappa);
-    const parent = pin.refs[branch];
-    if (!parent) throw new Error(`${pin.name} has no branch ${branch}`);
+    if (from !== null && pin.refs[branch]) throw new Error(`${pin.name} already has ${branch}; name from only to create a branch`);
+    const parent = pin.refs[from ?? branch];
+    if (!parent) throw new Error(`${pin.name} has no branch ${from ?? branch}`);
     const files = puts.map((p) => ({ path: p.path, bytes: typeof p.bytes === "string" ? te.encode(p.bytes) : new Uint8Array(p.bytes) }));
     const tree = treeView(parent, files, deletes);
     const results = [];
@@ -130,7 +133,7 @@ export function createForge({ wasm, store = createKernelStore() }) {
       if (!r?.passed) return { ok: false, gates: results };
     }
     const changes = [...files.map((f) => ({ path: f.path, len: f.bytes.length })), ...deletes.map((path) => ({ path, len: null }))];
-    const { reply } = call("vcs_commit", { branch, message, identity: author, seconds: time, changes }, files.map((f) => f.bytes));
+    const { reply } = call("vcs_commit", { branch, ...(from === null ? {} : { from }), message, identity: author, seconds: time, changes }, files.map((f) => f.bytes));
     const next = { ...pin, capsuleKappa: reply.capsuleKappa, capsuleByteLen: reply.capsuleByteLen, refs: reply.refs, closure: reply.closure };
     for (let i = 0; i < pin.totalShardsN; i++) {
       const { bytes } = call("vcs_shard", {}, [], [pin.dataShardsK, pin.totalShardsN, i]);

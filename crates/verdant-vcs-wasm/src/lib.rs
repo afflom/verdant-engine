@@ -198,7 +198,7 @@ pub extern "C" fn vcs_diff() -> u32 {
 
 /// Commits the request's `changes` (`[{path, len}]`, `len` null for a removal; the puts' bytes
 /// follow the JSON in order) on `branch` with `message`, `identity` and `seconds`, appending to the
-/// open pack. Replies `{commit, refs, closure, capsuleKappa, capsuleByteLen}`.
+/// open pack. With `from`, `branch` is a new branch created at the head of `from` (`VE-95`). Replies `{commit, refs, closure, capsuleKappa, capsuleByteLen}`.
 #[no_mangle]
 pub extern "C" fn vcs_commit() -> u32 {
     answer((|| {
@@ -231,10 +231,12 @@ pub extern "C" fn vcs_commit() -> u32 {
             .get("seconds")
             .and_then(serde_json::Value::as_u64)
             .ok_or_else(|| refuse("request names no seconds"))?;
+        let from = r.get("from").and_then(serde_json::Value::as_str);
         with_open(|o| {
             let commit = o
-                .commit(
+                .commit_from(
                     &text(&r, "branch")?,
+                    from,
                     &changes,
                     &text(&r, "message")?,
                     &text(&r, "identity")?,
