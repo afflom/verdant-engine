@@ -26,11 +26,11 @@ $("files").onchange = async () => {
 };
 
 let pc = null;
-// Sends what candidate gathering found within two seconds.
-const publish = () => new Promise((r) => {
+// Resolves with this browser's description once candidate gathering completes or two seconds pass.
+const gathered = () => new Promise((r) => {
   setTimeout(r, 2000);
   pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && r();
-}).then(() => { $("mine").value = JSON.stringify(pc.localDescription); });
+}).then(() => pc.localDescription.toJSON());
 const open = () => {
   pc?.close();
   pc = new RTCPeerConnection();
@@ -50,25 +50,35 @@ function link(channel) {
   else channel.onopen = greet;
 }
 
-$("invite").onclick = async () => {
+// Signalling is the caller's: a person copying text, or any participant that reaches this page, such as an
+// MCP client driving the browser, carrying the description to the other browser (JSEP, RFC 8829 section 1).
+async function invite() {
   open();
   link(pc.createDataChannel(KERNEL_CHANNEL_LABEL));
   await pc.setLocalDescription(await pc.createOffer());
-  await publish();
+  return gathered();
+}
+async function accept(desc) {
+  if (desc.type !== "offer") {
+    await pc.setRemoteDescription(desc);
+    return null;
+  }
+  open();
+  pc.ondatachannel = ({ channel }) => channel.label === KERNEL_CHANNEL_LABEL && link(channel);
+  await pc.setRemoteDescription(desc);
+  await pc.setLocalDescription(await pc.createAnswer());
+  return gathered();
+}
+globalThis.verdantKernel = { invite, accept, subscribe: (text) => custody.subscribe(text), inventory: () => custody.inventory() };
+
+$("invite").onclick = async () => {
+  $("mine").value = JSON.stringify(await invite());
 };
 
 $("connect").onclick = async () => {
   try {
-    const desc = JSON.parse($("theirs").value);
-    if (desc.type === "offer") {
-      open();
-      pc.ondatachannel = ({ channel }) => channel.label === KERNEL_CHANNEL_LABEL && link(channel);
-      await pc.setRemoteDescription(desc);
-      await pc.setLocalDescription(await pc.createAnswer());
-      await publish();
-    } else {
-      await pc.setRemoteDescription(desc);
-    }
+    const mine = await accept(JSON.parse($("theirs").value));
+    if (mine) $("mine").value = JSON.stringify(mine);
   } catch (err) {
     say(why(err));
   }

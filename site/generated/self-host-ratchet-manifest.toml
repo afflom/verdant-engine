@@ -4,10 +4,10 @@ spec = "verdant/self-host-ratchet-manifest/1"
 generator = "verdant-operator-ratchet-lift"
 version = "2.22.4"
 release_epoch = 38
-source_commit_kappa = "3086f0b4aafc500522cdec0def06ab6841afc9ea52fa010e766142bf7938b45a"
-source_tree_root_sha256 = "77d8aee65cb81b6ecf5dad6edd7fddae0fac297d5e990806dd9e83e0cda350c0"
-immutability_seal_root_sha256 = "0983d37313c963f8a8a4617650d7e3866aaf9f6c35c796c59d8453aa6f0490ae"
-release_capsule_sha256 = "a859d9c245dfda1b8f3b0a3e49a7ae183bd7057832267f99a6d6d36982c15c11"
+source_commit_kappa = "373c8aad76af2dc12f6e5c0858e4cd86b4592dab7ef71573a85902085857eca3"
+source_tree_root_sha256 = "cba9af73f2c635a8edd4260869540ca9735e02355f82cf3a9c570f65a0b32832"
+immutability_seal_root_sha256 = "ee2380cc6b9f1073a491dcbede253867822aa03bc4253b3a59e9b01e772c77e8"
+release_capsule_sha256 = "e9fdecf241e470a9d753e225a2f8f9f0fe42f41ad57e347ec0b3b3bab77aa409"
 unlifted_ui_files = 0
 unverified_frame_assets = 0
 user_required_external_accounts = 0
@@ -576,7 +576,7 @@ sha256 = "151612c25732124f89626c18b88e963727f09ae74c10f4b90bb7a9e874595509"
 [[lifted_module]]
 path = "crates/conformance/tests/engine/governance.rs"
 category = "verification-test"
-sha256 = "d08ec7f6fab1fd535f2bf753e1f892d9eecb7f31d6edf2827343def6dcf96b3f"
+sha256 = "76759434100cf3428329f11051fc4800f78bc24c7061e5ff09d98fecf37fcc13"
 
 [[lifted_module]]
 path = "crates/conformance/tests/engine/kernel_prism.rs"
@@ -1046,7 +1046,7 @@ sha256 = "9d26ca3eaa7ccad7aaea3e2bc023f66d8dfeda7f8baa0690f64d52bd7068bcb9"
 [[lifted_module]]
 path = "features/suites/engine.feature"
 category = "feature-suite"
-sha256 = "5ae381912edf021b99afb7ba4b5d5c5b10eafe32ebbd0b25f8b8d71a65b78c49"
+sha256 = "ce774aac807f55e549e60644612bd479f9929946c1bd952d648149173ff544c2"
 
 [[lifted_module]]
 path = "features/suites/fidelity.feature"
@@ -1126,7 +1126,7 @@ sha256 = "ffb9e3d60915570e6f34cdee81e0dd6a2ff965c70c39ea0ef11d41d479c462bb"
 [[lifted_module]]
 path = "model/ids.toml"
 category = "model-governance"
-sha256 = "bbf2e42ecf0ea63803529f3e6ccff189a04572fced8464d0381902cf01963159"
+sha256 = "b90d5a961939d04a7be1e10b5bc83c5ed4606fd7d92eeb226aea3ccdba093189"
 
 [[lifted_module]]
 path = "model/ledger.toml"

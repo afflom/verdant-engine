@@ -505,10 +505,10 @@ Feature: engine
     Then commercial cloud PaaS hosts and manifests fail closed, StitchHosting.lex.tex and all 6 STRIDE self-hosting threats and controls are verified with 0 open fidelity questions and 11/11 measured indicators, and all Observer KPIs and ratchet ceilings pass across M1..M26
 
   @VE-79 @build
-  Scenario: Verdant realizes public-benefit Stitch Layer-5 swarm seeding (site/stitch-swarm.mjs), offline portable single-file HTML envelopes (verdant-portable-v<ver>.html), and volunteer gateway /swarm + /portable endpoints in Milestone M27 with >= 575 MIR-lifted functions across M1..M27
-    Given site/stitch-swarm.mjs, site/stitch-mesh.mjs, crates/verdant-core/src/gateway_swarm.rs, crates/verdant-tensor/src/scalars_gateway.rs, crates/verdant-cli/src/operator_cmd.rs, and frontier.toml
-    When Verdant exercises stitch/1 Layer-5 framing, ResourceAdmission budget refusal, opt-in consent refusal, portable HTML SHA-256 round-trip, live volunteer /swarm and /portable failover verification, and audits all 27 milestones M1..M27
-    Then oversized Layer-5 frames and unconsented joins fail closed, portable HTML embeds the exact SHA-256-verified .holo capsule, volunteer /swarm serves stitch/1 metadata, frontier.toml proves at least 575 lifted functions with shrinking residue, and all Observer KPIs pass across M1..M27
+  Scenario: Verdant realizes Stitch Layer-5 framing (site/stitch-swarm.mjs), offline portable single-file HTML envelopes (verdant-portable-v<ver>.html), and volunteer gateway /swarm + /portable endpoints in Milestone M27 with >= 575 MIR-lifted functions across M1..M27
+    Given site/stitch-swarm.mjs, crates/verdant-core/src/gateway_swarm.rs, crates/verdant-tensor/src/scalars_gateway.rs, crates/verdant-cli/src/operator_cmd.rs, and frontier.toml
+    When Verdant exercises stitch/1 Layer-5 framing, ResourceAdmission budget refusal, STCH2 tamper refusal, portable HTML SHA-256 round-trip, live volunteer /swarm and /portable failover verification, and audits all 27 milestones M1..M27
+    Then oversized Layer-5 frames, over-budget transfers and tampered shards fail closed, portable HTML embeds the exact SHA-256-verified .holo capsule, volunteer /swarm serves stitch/1 metadata, frontier.toml proves at least 575 lifted functions with shrinking residue, and all Observer KPIs pass across M1..M27
 
   @VTK-01 @build
   Scenario: Verdant exposes arbitrary row-major F32 matrix products through uor-matmul with exact operand extents and typed shape refusals for GGML integration
@@ -927,6 +927,7 @@ Feature: engine
     Given a Git repository hosted 4 of 8 over Stitch with its verdant/git-history-pin/2 pin
     When one browser imports the pin and every shard as dropped files, and a second browser holding only the pin fills itself from the first over a data channel
     Then every shard verifies against the pin, both browsers rebuild the capsule to its pinned SHA-256, no message exceeds 16 KiB, a reopened store reloads every shard, and a tampered shard, an unpinned shard and a corrupted peer shard are each refused
+    And a third browser holding only a catalog that names the capsule takes the pin and its data shards from a peer, a browser with no catalog takes no pin, and a pin for another capsule and a catalog that names a carrier are each refused
 
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own

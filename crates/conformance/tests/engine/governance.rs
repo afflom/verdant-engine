@@ -4289,7 +4289,6 @@ fn engine_ve_79() {
 
     // 2. Execute real Node.js ESM verification against site/stitch-swarm.mjs:
     //    - stitch/1 framing round-trip, > 4096 B wire refusal, expired signal TTL refusal
-    //    - opt-in FK-07 organ 9 consent refusal when denied
     //    - ResourceAdmission budget enforcement & STCH2 SHA-256 shard admission + tamper refusal
     let shard0_path = gw_dir.join("shards/shard-0.stch");
     let node_script = format!(
@@ -4297,17 +4296,13 @@ fn engine_ve_79() {
 import fs from 'node:fs';
 import {{
   STITCH_L5_LIMITS,
-  deriveOpaqueReleaseTopic,
   createResourceAdmissionLedger,
   encodeStitchLayer5Frames,
   createStitchLayer5Reassembler,
-  createStitchSwarmSeeder,
   verifyStch2Shard,
 }} from './site/stitch-swarm.mjs';
 
 const kappa = {kappa:?};
-const topic = deriveOpaqueReleaseTopic(kappa);
-if (!topic.startsWith('verdant-stitch-') || topic.length > 64) throw new Error('bad topic ' + topic);
 
 const enc = await encodeStitchLayer5Frames({{ kind: 'stitch-l5-announce', ok: true }}, {{ channelHex: kappa, sessionHex: '0123456789abcdef', scope: 'signal' }});
 if (!enc.frames.length || Buffer.byteLength(enc.frames[0]) > STITCH_L5_LIMITS.wireBytesMax) throw new Error('bad wire frame');
@@ -4324,19 +4319,12 @@ if (!expiredRefused) throw new Error('expired signal frame must fail closed');
 const assembled = await reasm.accept(enc.frames[0]);
 if (!assembled || assembled.payload.ok !== true) throw new Error('reassembly failed');
 
-const deniedSeeder = createStitchSwarmSeeder({{ releaseKappaHex: kappa, isOrganAllowed: () => false }});
-let consentRefused = false;
-try {{ deniedSeeder.join(); }} catch {{ consentRefused = true; }}
-if (!consentRefused) throw new Error('unconsented swarm join must fail closed');
-
-const seeder = createStitchSwarmSeeder({{ releaseKappaHex: kappa, isOrganAllowed: () => true, budgetOverrides: {{ transferBytes: 64 }} }});
-seeder.join();
 const rawShard = new Uint8Array(fs.readFileSync({shard0:?}));
 const parsed = await verifyStch2Shard(rawShard, kappa);
 if (parsed.index !== 0) throw new Error('bad shard index');
-await seeder.cacheVerifiedShard(rawShard, false);
+const ledger = createResourceAdmissionLedger({{ transferBytes: 64 }});
 let overBudgetRefused = false;
-try {{ seeder.serveShardToPeer('prism:peer-a', 0); }} catch {{ overBudgetRefused = true; }}
+try {{ ledger.reserve({{ requests: 1, transferBytes: rawShard.byteLength, computeSteps: 1 }}); }} catch {{ overBudgetRefused = true; }}
 if (!overBudgetRefused) throw new Error('over-budget transfer must fail closed');
 
 const tampered = rawShard.slice();
@@ -4345,7 +4333,6 @@ let tamperRefused = false;
 try {{ await verifyStch2Shard(tampered, kappa); }} catch {{ tamperRefused = true; }}
 if (!tamperRefused) throw new Error('tampered STCH2 shard must fail closed');
 
-seeder.leave();
 reasm.dispose();
 console.log('STITCH_L5_SWARM_OK');
 "#,

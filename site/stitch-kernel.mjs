@@ -117,6 +117,20 @@ export function createKernelStore({ storage = globalThis.navigator?.storage } = 
   };
 }
 
+// A `verdant/catalog-pin/1` catalog (VE-86), checked as the engine's CatalogPin is: known fields only, so it
+// names no carrier, Verdant names, SHA-256 kappas, each named once, and the kernel shared.
+export function parseCatalogPin(text) {
+  const c = typeof text === "string" ? JSON.parse(text) : text;
+  const only = (o, keys) => Object.keys(o ?? {}).every((k) => keys.includes(k));
+  const refs = [c?.kernel, ...(Array.isArray(c?.entries) ? c.entries : [null])];
+  const names = refs.map((r) => r?.name);
+  if (c?.spec !== "verdant/catalog-pin/1" || !only(c, ["spec", "name", "kernel", "entries"]) || !NAME.test(c.name) || new Set(names).size < names.length
+    || c.kernel?.visibility !== "shared" || !refs.every((r) => only(r, ["name", "capsuleKappa", "visibility"]) && NAME.test(r.name) && HEX64.test(r.capsuleKappa) && /^(shared|private)$/.test(r.visibility))) {
+    throw new Error("Not a verdant/catalog-pin/1 catalog: known fields only (it names no carrier), Verdant names, SHA-256 kappas, each once, the kernel shared");
+  }
+  return c;
+}
+
 // One browser's custody: imports dropped files, keeps what verifies, reloads it when reopened, answers peers.
 export function createKernelCustody({ store = createKernelStore(), budgetOverrides = {}, onEvent = null } = {}) {
   const pins = new Map();
@@ -189,8 +203,17 @@ export function createKernelCustody({ store = createKernelStore(), budgetOverrid
 
   const shardBytes = (kappa, index) => held.get(kappa)?.get(index) ?? null;
   const pinOf = (kappa) => pins.get(kappa) ?? null;
+  const pinText = (kappa) => (pins.has(kappa) ? JSON.stringify(pins.get(kappa)) : null);
 
-  return { addPin, addShard, importFiles, restore, inventory, shardBytes, pinOf, budget };
+  // The catalogs this browser subscribes to (VE-86) name the capsules whose pins it takes from peers.
+  const subscribed = new Set();
+  const subscribe = (text) => {
+    const c = parseCatalogPin(text);
+    for (const r of [c.kernel, ...c.entries]) subscribed.add(r.capsuleKappa);
+  };
+  const wants = (kappa) => subscribed.has(kappa);
+
+  return { addPin, addShard, importFiles, restore, inventory, shardBytes, pinOf, pinText, subscribe, wants, budget };
 }
 
 // The kernel protocol on one RTCDataChannel: JSON `have` / `want` / `shard` / `refuse`, then shard bytes in
@@ -262,6 +285,11 @@ export function attachKernelChannel(channel, custody, { peerPrismId = "", onEven
       if (msg.t === "have" && Array.isArray(msg.inventory)) {
         remoteInventory = msg.inventory;
         emit("peer-inventory", { peerPrismId, inventory: remoteInventory });
+      } else if (msg.t === "want" && msg.index === "pin") {
+        const pin = custody.pinText(msg.capsuleKappa);
+        sendJson({ ...msg, t: pin ? "pin" : "refuse", pin, reason: "not held" });
+      } else if (msg.t === "pin" && waiting.has(key)) {
+        settle(key, null, acceptPin(msg.capsuleKappa, msg.pin));
       } else if (msg.t === "want" && HEX64.test(String(msg.capsuleKappa)) && Number.isInteger(msg.index)) {
         sending = sending.then(() => serve(msg.capsuleKappa, msg.index));
       } else if (msg.t === "shard" && waiting.has(key) && !incoming) {
@@ -270,7 +298,7 @@ export function attachKernelChannel(channel, custody, { peerPrismId = "", onEven
         incoming = { key, capsuleKappa: msg.capsuleKappa, index: msg.index, buf: new Uint8Array(want), at: 0 };
         touch(key);
       } else if (msg.t === "refuse") {
-        settle(key, new Error(`Peer refused shard ${msg.index}: ${msg.reason}`));
+        settle(key, new Error(`Peer refused ${msg.capsuleKappa}/${msg.index}: ${msg.reason}`));
       }
       return;
     }
@@ -287,8 +315,15 @@ export function attachKernelChannel(channel, custody, { peerPrismId = "", onEven
 
   const announce = () => sendJson({ t: "have", inventory: custody.inventory() });
 
+  // A pin the peer carries is kept only if this browser asked for it and it names the asked-for capsule.
+  async function acceptPin(kappa, text) {
+    if (parseKernelPin(text).capsuleKappa !== kappa) throw new Error(`Peer sent a pin for another capsule than ${kappa}`);
+    return custody.addPin(text);
+  }
+
+  // `index` is a shard index, or "pin" for the capsule's pin.
   function want(capsuleKappa, index) {
-    if (!custody.pinOf(capsuleKappa)) return Promise.reject(new Error(`No pin held for capsule ${capsuleKappa}`));
+    if (index !== "pin" && !custody.pinOf(capsuleKappa)) return Promise.reject(new Error(`No pin held for capsule ${capsuleKappa}`));
     const key = keyOf(capsuleKappa, index);
     if (waiting.has(key)) return Promise.reject(new Error(`Already waiting for ${key}`));
     return new Promise((resolve, reject) => {
@@ -298,10 +333,12 @@ export function attachKernelChannel(channel, custody, { peerPrismId = "", onEven
     });
   }
 
-  // Fetches the data shards 0..k-1 this browser lacks (they are what rebuild the capsule here).
+  // Fetches the data shards 0..k-1 this browser lacks (they are what rebuild the capsule here), first taking
+  // from the peer the pin of each capsule a subscribed catalog names and this browser does not hold yet.
   async function fillFromPeer() {
     const got = [];
     for (const entry of remoteInventory) {
+      if (!custody.pinOf(entry.capsuleKappa) && custody.wants(entry.capsuleKappa)) await want(entry.capsuleKappa, "pin");
       const pin = custody.pinOf(entry.capsuleKappa);
       if (!pin || !Array.isArray(entry.held)) continue;
       const mine = new Set(custody.inventory().find((e) => e.capsuleKappa === pin.capsuleKappa).held);

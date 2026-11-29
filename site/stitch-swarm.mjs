@@ -1,6 +1,7 @@
-// Verdant Engine — Public-Benefit Stitch Layer-5 (`stitch/1`) Zero-Account Peer Swarm & Reciprocal 4-of-8 Seeder.
+// Verdant Engine — Stitch Layer-5 (`stitch/1`) framing, the ResourceAdmission ledger and STCH2 shard checks.
 // Realizes the M26 Prism model (`app/src/StitchHosting.lex.tex`, `app/src/Architecture.lex.tex`,
-// `app/src/Security.lex.tex` controls 26..31) with ZERO external accounts and ZERO commercial cloud PaaS providers.
+// `app/src/Security.lex.tex` controls 26..31) with ZERO external accounts and ZERO providers. The relay seeder
+// that published to a public relay is retired: peers carry shards over the kernel protocol (VE-83, VE-86).
 // Lazy-loaded on demand (0 bytes on FR-03 cold boot).
 
 const td = new TextDecoder();
@@ -21,7 +22,6 @@ export const STITCH_L5_LIMITS = Object.freeze({
   computeStepsCap: 1000000,
 });
 
-const DEFAULT_PUBLIC_RELAYS = Object.freeze(["https://ntfy.sh"]);
 const STCH2_MAGIC = "STCH2_RS";
 const HEX64 = /^[0-9a-f]{64}$/;
 const HEX_ANY = /^[0-9a-f]+$/;
@@ -63,24 +63,6 @@ async function sha256Bytes(bytes) {
 
 export async function sha256Hex(bytes) {
   return toHex(await sha256Bytes(bytes));
-}
-
-function randomHex(byteCount = 16) {
-  const buf = new Uint8Array(byteCount);
-  globalThis.crypto?.getRandomValues?.(buf);
-  return toHex(buf);
-}
-
-/**
- * Derives an opaque, public-release-only Stitch Layer-5 topic name (`<= 64` chars for ntfy)
- * containing ZERO private workspace identifiers (`controlOptInSwarmAndOpaqueTopicIsolation`).
- */
-export function deriveOpaqueReleaseTopic(releaseKappaHex) {
-  const clean = String(releaseKappaHex || "").trim().toLowerCase();
-  if (!HEX64.test(clean)) {
-    throw new Error("releaseKappaHex must be a 64-character lowercase SHA-256 hex digest");
-  }
-  return `verdant-stitch-${clean.slice(0, 16)}`;
 }
 
 /**
@@ -264,203 +246,4 @@ export function createStitchLayer5Reassembler({ channelHex, scope = "signal" } =
   }
 
   return { accept, dispose: () => { pending.clear(); seen.clear(); } };
-}
-
-async function opfsSaveShard(topic, idx, rawBytes) {
-  try {
-    if (!navigator.storage?.getDirectory) return false;
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle("verdant-stitch-shards-v1", { create: true });
-    const fh = await dir.getFileHandle(`${topic}-shard-${idx}.stch`, { create: true });
-    const w = await fh.createWritable();
-    await w.write(rawBytes);
-    await w.close();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Public-Benefit Stitch Layer-5 (`stitch/1`) Browser Swarm Seeder & Volunteer Gateway Bridge.
- * Requires explicit opt-in consent via `isOrganAllowed(9)` before opening external relay or WebRTC links.
- */
-export function createStitchSwarmSeeder({
-  releaseKappaHex,
-  releaseVersion = "unknown",
-  relayUrls = DEFAULT_PUBLIC_RELAYS,
-  localPrismId = "prism:local-seeder",
-  isOrganAllowed = null,
-  fetchImpl = globalThis.fetch?.bind(globalThis),
-  BroadcastChannelImpl = globalThis.BroadcastChannel,
-  budgetOverrides = {},
-  onEvent = null,
-} = {}) {
-  const opaqueTopic = deriveOpaqueReleaseTopic(releaseKappaHex);
-  const channelHex = String(releaseKappaHex).toLowerCase();
-  const sessionHex = randomHex(16);
-  const budget = createResourceAdmissionLedger(budgetOverrides);
-  const reassembler = createStitchLayer5Reassembler({ channelHex, scope: "signal" });
-  const shards = new Map();
-  const peers = new Map();
-  let joined = false;
-  let bc = null;
-
-  const emit = (kind, detail) => {
-    try { onEvent?.({ kind, detail, ts: Date.now() }); } catch {}
-  };
-
-  function assertOptInConsent() {
-    if (typeof isOrganAllowed === "function" && !isOrganAllowed(9, false)) {
-      throw new Error("ContainerOrganDenied(webrtc-stitch-mesh): explicit opt-in consent required before joining Stitch Layer-5 swarm");
-    }
-  }
-
-  async function cacheVerifiedShard(rawBytes, persistOpfs = true) {
-    const parsed = await verifyStch2Shard(rawBytes, channelHex);
-    budget.reserve({ requests: 1, storageBytes: parsed.rawBytes.byteLength, computeSteps: 256 });
-    shards.set(parsed.index, parsed.rawBytes);
-    if (persistOpfs) await opfsSaveShard(opaqueTopic, parsed.index, parsed.rawBytes);
-    emit("shard-cached", { index: parsed.index, bytes: parsed.rawBytes.byteLength });
-    return parsed;
-  }
-
-  function serveShardToPeer(peerPrismId, shardIndex) {
-    if (!String(peerPrismId || "").startsWith("prism:")) {
-      throw new Error("Refused unauthenticated peer without prism: identity");
-    }
-    const raw = shards.get(shardIndex);
-    if (!raw) throw new Error(`Shard ${shardIndex} not cached locally`);
-    budget.reserve({ requests: 1, transferBytes: raw.byteLength, computeSteps: 128 });
-    emit("shard-served", { peerPrismId, shardIndex, bytes: raw.byteLength });
-    return raw;
-  }
-
-  async function announceAvailability({ publishRelays = false } = {}) {
-    assertOptInConsent();
-    const payload = {
-      kind: "stitch-l5-announce",
-      releaseVersion,
-      releaseKappaHex: channelHex,
-      peerPrismId: localPrismId,
-      availableShards: [...shards.keys()].sort((a, b) => a - b),
-      zeroCommercialRegistration: true,
-    };
-    const { msgDigest, frames } = await encodeStitchLayer5Frames(payload, {
-      channelHex,
-      sessionHex,
-      scope: "signal",
-    });
-    budget.reserve({
-      requests: frames.length,
-      transferBytes: frames.reduce((s, f) => s + te.encode(f).byteLength, 0),
-      computeSteps: 512,
-    });
-    if (bc) {
-      for (const frame of frames) bc.postMessage({ topic: opaqueTopic, from: sessionHex, frame });
-    }
-    const publishedTo = [];
-    if (publishRelays && fetchImpl) {
-      for (const base of relayUrls) {
-        const clean = String(base || "").trim().replace(/\/+$/, "");
-        if (!clean.startsWith("https://") && !clean.startsWith("http://127.0.0.1") && !clean.startsWith("http://localhost")) {
-          continue;
-        }
-        try {
-          let allOk = true;
-          for (const body of frames) {
-            const resp = await fetchImpl(`${clean}/${opaqueTopic}`, {
-              method: "POST",
-              body,
-              headers: { "Content-Type": "text/plain; charset=utf-8" },
-            });
-            if (!resp.ok) { allOk = false; break; }
-          }
-          if (allOk) publishedTo.push(clean);
-        } catch {
-          // Relay failure is tolerated via multi-relay racing.
-        }
-      }
-    }
-    emit("announced", { msgDigest, frameCount: frames.length, publishedTo });
-    return { opaqueTopic, msgDigest, frames, publishedTo };
-  }
-
-  async function ingestFrame(rawFrame, nowMs = Date.now()) {
-    budget.reserve({ requests: 1, transferBytes: te.encode(String(rawFrame || "")).byteLength, computeSteps: 128 });
-    const assembled = await reassembler.accept(rawFrame, nowMs);
-    if (!assembled || assembled.sessionHex === sessionHex) return null;
-    if (assembled.payload?.kind === "stitch-l5-announce" && assembled.payload.releaseKappaHex === channelHex) {
-      peers.set(assembled.payload.peerPrismId || assembled.sessionHex, {
-        sessionHex: assembled.sessionHex,
-        availableShards: Array.isArray(assembled.payload.availableShards) ? assembled.payload.availableShards : [],
-        lastSeenMs: nowMs,
-      });
-      emit("peer-discovered", { peerId: assembled.payload.peerPrismId, count: peers.size });
-    }
-    return assembled;
-  }
-
-  async function probeVolunteerGateway(gatewayBaseUrl) {
-    assertOptInConsent();
-    if (!fetchImpl) throw new Error("fetch unavailable");
-    const clean = String(gatewayBaseUrl || "").trim().replace(/\/+$/, "");
-    const res = await fetchImpl(`${clean}/swarm`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`Volunteer gateway /swarm HTTP ${res.status}`);
-    const info = await res.json();
-    if (info.protocol !== STITCH_L5_LIMITS.protocol || info.zeroCommercialRegistration !== true) {
-      throw new Error("Volunteer gateway failed public-benefit stitch/1 contract");
-    }
-    budget.reserve({ requests: 1, computeSteps: 128 });
-    return info;
-  }
-
-  function join() {
-    assertOptInConsent();
-    if (joined) return status();
-    joined = true;
-    if (typeof BroadcastChannelImpl === "function") {
-      bc = new BroadcastChannelImpl("verdant-stitch-l5-v1");
-      bc.unref?.();
-      bc.onmessage = (ev) => {
-        if (ev.data?.topic === opaqueTopic && ev.data.from !== sessionHex && ev.data.frame) {
-          ingestFrame(ev.data.frame).catch(() => {});
-        }
-      };
-    }
-    emit("joined", { opaqueTopic });
-    return status();
-  }
-
-  function leave() {
-    joined = false;
-    try { bc?.close(); } catch {}
-    bc = null;
-    reassembler.dispose();
-    emit("left", { opaqueTopic });
-  }
-
-  function status() {
-    return {
-      protocol: STITCH_L5_LIMITS.protocol,
-      joined,
-      opaqueTopic,
-      releaseKappaHex: channelHex,
-      cachedShardIndices: [...shards.keys()].sort((a, b) => a - b),
-      discoveredPeerCount: peers.size,
-      budget: budget.stats(),
-    };
-  }
-
-  return {
-    opaqueTopic,
-    join,
-    leave,
-    status,
-    cacheVerifiedShard,
-    serveShardToPeer,
-    announceAvailability,
-    ingestFrame,
-    probeVolunteerGateway,
-  };
 }

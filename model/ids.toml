@@ -589,7 +589,7 @@ statement = "Verdant removes 100% of commercial cloud PaaS provider scaffolding 
 id = "VE-79"
 suite = "engine"
 level = "build"
-statement = "Verdant realizes all three M26 Prism-modeled public-benefit Stitch self-hosting components in runtime in Milestone M27: lazy-loaded site/stitch-swarm.mjs (wired into site/stitch-mesh.mjs) enforcing stitch/1 Layer-5 framing (4096 B wire / 2700 B chunk / 512 KiB msg / 60s signal TTL), ResourceAdmission seeder ceilings, explicit opt-in FK-07 consent, opaque release-kappa topics, and OPFS 4-of-8 STCH2 shard verification; offline single-file portable HTML envelope emission (verdant-portable-v<ver>.html) inside gateway_swarm.rs with inline WebCrypto SHA-256 verification and DecompressionStream gzip unpacking; volunteer gateway /swarm and /portable HTTP/CORS endpoints with --swarm-relay CLI support; and >= 575 MIR-lifted functions in frontier.toml while strictly shrinking residue and holding all surface ceilings across M1..M27"
+statement = "Verdant realizes all three M26 Prism-modeled public-benefit Stitch self-hosting components in runtime in Milestone M27: lazy-loaded site/stitch-swarm.mjs enforcing stitch/1 Layer-5 framing (4096 B wire / 2700 B chunk / 512 KiB msg / 60s signal TTL), ResourceAdmission ceilings, and 4-of-8 STCH2 shard verification, with no public relay seeder because peers carry shards over the kernel protocol (VE-83, VE-86); offline single-file portable HTML envelope emission (verdant-portable-v<ver>.html) inside gateway_swarm.rs with inline WebCrypto SHA-256 verification and DecompressionStream gzip unpacking; volunteer gateway /swarm and /portable HTTP/CORS endpoints with --swarm-relay CLI support; and >= 575 MIR-lifted functions in frontier.toml while strictly shrinking residue and holding all surface ceilings across M1..M27"
 
 [[id]]
 id = "VTK-01"
@@ -985,7 +985,7 @@ statement = "Verdant hosts a Git repository's complete history in VerdantVcs as 
 id = "VE-83"
 level = "build"
 suite = "engine"
-statement = "A browser holds Verdant kernel shards: it imports a verdant/git-history-pin/2 pin and its STCH2 shards dropped in as files, keeps each in OPFS only when its header, payload SHA-256 and capsule kappa match the pin, rebuilds the capsule from the data shards against its pinned SHA-256, reloads and re-checks them when reopened, and serves and fetches them over a WebRTC data channel in messages of at most 16 KiB, refusing tampered, unpinned and corrupted peer shards"
+statement = "A browser holds Verdant kernel shards: it imports a verdant/git-history-pin/2 pin and its STCH2 shards dropped in as files, keeps each in OPFS only when its header, payload SHA-256 and capsule kappa match the pin, rebuilds the capsule from the data shards against its pinned SHA-256, reloads and re-checks them when reopened, and serves and fetches them over a WebRTC data channel in messages of at most 16 KiB, refusing tampered, unpinned and corrupted peer shards; a browser holding only a verdant/catalog-pin/1 catalog takes from a peer the pin of each capsule the catalog names, and no other, then its data shards, and refuses a pin for another capsule than the one it asked for and a catalog that names a carrier"
 
 [[id]]
 id = "VE-84"
