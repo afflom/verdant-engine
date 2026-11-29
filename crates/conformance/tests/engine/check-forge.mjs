@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createKernelStore } from "../../../../site/stitch-kernel.mjs";
 import { createForge, loadForgeWasm } from "../../../../site/forge/forge.mjs";
+import { viewRead } from "../../../../site/forge/view/view-read.mjs";
 import * as Prism from "../../../../identity/prism-id.mjs";
 import { signPin, verifyPinSignature } from "../../../../identity/pin-signature.mjs";
 
@@ -76,6 +77,13 @@ const stored = JSON.parse(td.decode(await store.read(out.pin.capsuleKappa, "pin.
 if (stored.capsuleKappa !== expected.capsuleKappa) fail("the stored pin is not the new pin");
 const verdict = await verifyPinSignature(out.signature, out.pin, { maintainer: owner.prism, parentCapsuleKappa: parent.capsuleKappa });
 if (verdict.maintainer !== owner.prism) fail("the new pin's signature does not verify");
+
+// The forge view serves a file of the open head with its media type, and nothing else.
+const served = viewRead(forge, out.commit, out.commit, "a/c/new.txt");
+if (served.status !== 200 || td.decode(served.bytes) !== "new\n" || !served.type.startsWith("text/plain")) fail(`the view served ${JSON.stringify(served)}`);
+for (const [commit, path, status] of [[head, "a/c/new.txt", 404], [out.commit, "a/../a.txt", 400], [out.commit, "a/b", 404], [out.commit, "none.txt", 404]]) {
+  if (viewRead(forge, out.commit, commit, path).status !== status) fail(`the view did not refuse ${commit.slice(0, 8)} ${path}`);
+}
 
 // A fresh page reopens the new capsule from the shards the write left in the store.
 const wasmBytes = new Uint8Array(readFileSync(new URL("../../../../site/forge/verdant-vcs.wasm", import.meta.url)));

@@ -945,7 +945,7 @@ Feature: engine
   Scenario: A change to a Verdant-hosted Git history is committed in the browser
     Given the forge page's WebAssembly commit module and a browser store holding a hosted history's pin and data shards
     When the page reads and lists the history, then writes a new nested file, a change to an executable file and the removal of a directory's only file on main behind the caller's gates
-    Then a failing or throwing gate commits nothing, the gates see the new tree, the new capsule, pin and every shard equal the native commit and hosting of the same change, the maintainer's signature over the new pin and its parent verifies, the new capsule reopens from the store and takes a second write, and a tampered shard and an unknown branch are each refused
+    Then a failing or throwing gate commits nothing, the gates see the new tree, the new capsule, pin and every shard equal the native commit and hosting of the same change, the maintainer's signature over the new pin and its parent verifies, the new capsule reopens from the store and takes a second write, the view serves a file of the new head with its media type, and a tampered shard, an unknown branch, another commit, a directory and an unsafe path are each refused
 
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own

@@ -1025,7 +1025,7 @@ statement = "A maintainer's Prism ID signs each new pin of a Verdant-hosted hist
 id = "VE-89"
 level = "build"
 suite = "engine"
-statement = "A change to a Verdant-hosted Git history is committed in the browser (site/forge, the forge service Prism): the engine's VE-87 commit code compiled to WebAssembly opens the history from the data shards this origin holds, refuses shards that do not rebuild the pinned capsule, reads and lists its files, runs the caller's gates on the new tree and commits nothing when one fails or throws, then appends the commit to the pack in place and writes every shard and the pin, each byte for byte what the native commit and hosting give, and hands the new pin and the pin it follows to the maintainer's VE-88 signature (AUTH-GIT-OBJECT-FORMAT, AUTH-STITCH-SELF-HOSTING)"
+statement = "A change to a Verdant-hosted Git history is committed in the browser (site/forge, the forge service Prism): the engine's VE-87 commit code compiled to WebAssembly opens the history from the data shards this origin holds, refuses shards that do not rebuild the pinned capsule, reads and lists its files, runs the caller's gates on the new tree and commits nothing when one fails or throws, then appends the commit to the pack in place and writes every shard and the pin, each byte for byte what the native commit and hosting give, and hands the new pin and the pin it follows to the maintainer's VE-88 signature; its view page serves a held history's head as a page on the same origin, with module imports resolved inside that tree and any other commit or an unsafe path refused (AUTH-GIT-OBJECT-FORMAT, AUTH-STITCH-SELF-HOSTING)"
 
 [[id]]
 id = "VTK-65"

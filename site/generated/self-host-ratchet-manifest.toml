@@ -4,10 +4,10 @@ spec = "verdant/self-host-ratchet-manifest/1"
 generator = "verdant-operator-ratchet-lift"
 version = "2.22.4"
 release_epoch = 38
-source_commit_kappa = "410b704b335cf749c05039ce34cf0889cf2008a740250b31f56c1ff9e40e3c1e"
-source_tree_root_sha256 = "b3fac74509ce9e2a4e20d9441f02eb4797dcd6bb4b3b33c2e019c538e2dfa753"
-immutability_seal_root_sha256 = "564c8bc3d887862d3e20e503d3e9ad3fd841bb5de9916809278964321371b102"
-release_capsule_sha256 = "1374450510fea9d509a7644dbc27cd65fc61700366bb9c00510e2e63c0586dbd"
+source_commit_kappa = "d43f5bb6bd202733aaeff85e492377d30e8d8d9b4dd3c3027e1ce22104e60ef1"
+source_tree_root_sha256 = "6f6162bd25ac0774b1f94f2e6b7b08cea9e67fc09b545eb923e07b60e49a5ebc"
+immutability_seal_root_sha256 = "2eed3b5942b014bcb0c7d4a504b2ee7aa8ca8fb7e039c9c69eaa09d5be61b943"
+release_capsule_sha256 = "0e2970ca95e2793d2762f5d5d8d1900abe0a1e4acd84e8461b14a717365efd8e"
 unlifted_ui_files = 0
 unverified_frame_assets = 0
 user_required_external_accounts = 0
@@ -1056,7 +1056,7 @@ sha256 = "9d26ca3eaa7ccad7aaea3e2bc023f66d8dfeda7f8baa0690f64d52bd7068bcb9"
 [[lifted_module]]
 path = "features/suites/engine.feature"
 category = "feature-suite"
-sha256 = "885a265e67ba015ed8ee64304ce44ad1d39f82fa9924ef4d1d29c6a55ce372c2"
+sha256 = "eed28381dcc235cb1338b1bcc3c7b1f92ed574c91fbf3e40f5bd0be4d06ba235"
 
 [[lifted_module]]
 path = "features/suites/fidelity.feature"
@@ -1136,7 +1136,7 @@ sha256 = "ffb9e3d60915570e6f34cdee81e0dd6a2ff965c70c39ea0ef11d41d479c462bb"
 [[lifted_module]]
 path = "model/ids.toml"
 category = "model-governance"
-sha256 = "068fad918dfaa2edff7bcf16e87b26a2c7e1a241af65eb150c27b57a93821748"
+sha256 = "5ecced26ccd85e08d614e381bf6c593757bf8864e5b3ea9e87daaf15455904d2"
 
 [[lifted_module]]
 path = "model/ledger.toml"
