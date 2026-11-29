@@ -19,8 +19,8 @@
 <main>
   <h1>Studio import</h1>
   <p>Reads one repository's history from GitHub once, into Studio's own records. The token is held in this page's memory only for this run and is never stored or sent anywhere but api.github.com.</p>
-  <label for="repo">Repository (owner/name)</label>
-  <input id="repo" value="uor-foundation/lexlean">
+  <label for="repo">Repository (owner/name), or an organization to import every repository it has</label>
+  <input id="repo" value="uor-foundation">
   <label for="token">Read-only GitHub token</label>
   <input id="token" type="password" autocomplete="off">
   <button id="run">Import</button> <button id="save">Save files</button>
@@ -29,28 +29,46 @@
 <script type="module">
 import { importRepo } from './import-adapter.mjs';
 const log = (s) => { document.getElementById('log').textContent = s; };
+// An organization name imports each of its repositories in turn (OpenAPI repos/list-for-org).
+async function reposOf(target, credential) {
+  if (target.includes('/')) return [target.split('/')];
+  const out = []; let next = `https://api.github.com/orgs/${target}/repos?type=all&per_page=100`;
+  while (next) {
+    const res = await fetch(next, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${credential}` } });
+    if (!res.ok) throw new Error(`refused: ${res.status} listing ${target}`);
+    for (const r of await res.json()) if (!r.archived) out.push([r.owner.login, r.name]);
+    next = (res.headers.get('link') || '').split(',').map((s) => s.match(/<([^>]+)>;\s*rel="next"/)).find(Boolean)?.[1];
+  }
+  return out;
+}
+const runName = () => document.getElementById('repo').value.trim().toLowerCase().replace('/', '-');
 document.getElementById('run').onclick = async () => {
-  const [owner, repo] = document.getElementById('repo').value.trim().split('/');
+  const target = document.getElementById('repo').value.trim();
   const tokenField = document.getElementById('token');
   const credential = tokenField.value; tokenField.value = '';
   const seats = (await (await fetch('../seats.jsonl')).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  const lines = [], requests = [], counts = {};
-  try {
-    for await (const { rec, request } of importRepo({ owner, repo, credential, seats })) {
-      lines.push(JSON.stringify(rec)); requests.push(request);
-      counts[rec.kind] = (counts[rec.kind] || 0) + 1;
-      if (lines.length % 25 === 0) log(JSON.stringify(counts));
-    }
-  } catch (e) { log('stopped: ' + e.message + '\n' + JSON.stringify(counts)); return; }
-  const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import', { create: true })).getDirectoryHandle(repo.toLowerCase(), { create: true });
+  const lines = [], requests = [], counts = {}, done = [], failed = [];
+  let repos;
+  try { repos = await reposOf(target, credential); } catch (e) { log('stopped: ' + e.message); return; }
+  for (const [owner, repo] of repos) {
+    try {
+      for await (const { rec, request } of importRepo({ owner, repo, credential, seats })) {
+        lines.push(JSON.stringify({ repo: repo.toLowerCase(), ...rec })); requests.push(repo.toLowerCase() + '\t' + request);
+        counts[rec.kind] = (counts[rec.kind] || 0) + 1;
+        if (lines.length % 25 === 0) log(`${done.length + 1} of ${repos.length}: ${repo}\n` + JSON.stringify(counts));
+      }
+      done.push(repo);
+    } catch (e) { failed.push(`${repo}: ${e.message}`); }
+  }
+  const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import', { create: true })).getDirectoryHandle(runName(), { create: true });
   for (const [name, text] of [['records.jsonl', lines.join('\n') + '\n'], ['requests.tsv', requests.join('\n') + '\n']]) {
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
   }
-  log('done: ' + JSON.stringify(counts) + '\nSaved in this origin\'s storage under studio-import/' + repo.toLowerCase() + '/. Press Save files to hand them to Studio.');
+  log(`done: ${done.length} of ${repos.length} repositories ` + JSON.stringify(counts) + (failed.length ? '\nnot read: ' + failed.join('; ') : '') + '\nPress Save files to hand them to Studio.');
 };
 // Hands a finished run's files to the person, from this origin's storage, without fetching GitHub again.
 document.getElementById('save').onclick = async () => {
-  const repo = document.getElementById('repo').value.trim().split('/')[1].toLowerCase();
+  const repo = runName();
   try {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import')).getDirectoryHandle(repo);
     for (const name of ['records.jsonl', 'requests.tsv']) {

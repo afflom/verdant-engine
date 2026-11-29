@@ -1,12 +1,12 @@
 {
   "spec": "verdant/service-slice/1",
   "from": "stitch://verdant/studio",
-  "capsuleKappa": "d2976ed61127b0a8669af4ea319d5fab12e4fa98699bd9a3a9f876b0044f7fa1",
-  "commit": "99ad9765e2a0bcc8ebf271a4fcf708e20d8b1620",
+  "capsuleKappa": "a184a0e6973147543e3bb612cab4557d0771a031fdfe0d5d847fa896f482dbb3",
+  "commit": "ba08a8997140f4d7eedae4f7af6f1aabbdeaeca6",
   "files": [
     {
       "path": "forge/import/import.html",
-      "blob": "55799bf4c05d5d952483e592261eb192e5847f87"
+      "blob": "095f8faeac58ca73d8cc9ada9f63a8c1dcc2e2cc"
     },
     {
       "path": "forge/import/import-adapter.mjs",
