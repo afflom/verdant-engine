@@ -1,16 +1,16 @@
 {
   "spec": "verdant/service-slice/1",
   "from": "stitch://verdant/studio",
-  "capsuleKappa": "36349e198411a5688097a712768864249d4b1a993d8e483c86b031ff97031568",
-  "commit": "04d19673380a5d0cdd842d9c4eadfed00c92e3a6",
+  "capsuleKappa": "0f33a44dee6b36aafa7cc0d0ccbe49fb5e405c4ebf28033a854748029ca9a4f9",
+  "commit": "aa63bcf5ae76327309e5e737fb2281938c64bdaa",
   "files": [
     {
       "path": "forge/import/import.html",
-      "blob": "7552b195572ed240848b059ae9185a21320ec423"
+      "blob": "9f299bcc7212fbc042073cace4548672c44de087"
     },
     {
       "path": "forge/import/import-adapter.mjs",
-      "blob": "295bbed706cdca14ed66febe5631d4e5ae693768"
+      "blob": "94f89aa8143d241d5b178f06510f8585cb29d314"
     },
     {
       "path": "forge/seats.jsonl",

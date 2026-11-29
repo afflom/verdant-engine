@@ -64,7 +64,7 @@ document.getElementById('run').onclick = async () => {
     const req = await (await dir.getFileHandle(name + '.requests.tsv', { create: true })).createWritable();
     let n = 0;
     try {
-      for await (const { rec: r, request } of importRepo({ owner, repo, credential, seats })) {
+      for await (const { rec: r, request } of importRepo({ owner, repo, credential, seats, onWait: (until) => log(`${done + 1} of ${repos.length}: ${repo}\nWaiting for GitHub's rate limit until ${until.toLocaleTimeString()}, then continuing on its own.\n` + JSON.stringify(counts)) })) {
         await rec.write(JSON.stringify({ repo: name, ...r }) + '\n'); await req.write(name + '\t' + request + '\n');
         counts[r.kind] = (counts[r.kind] || 0) + 1;
         if (++n % 25 === 0) log(`${done + 1} of ${repos.length}: ${repo}` + (skipped ? ` (${skipped} already done)` : '') + '\n' + JSON.stringify(counts));

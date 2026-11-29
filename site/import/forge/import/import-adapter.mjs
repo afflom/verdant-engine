@@ -20,7 +20,7 @@ const OPS = {
 
 const VERDICT = { APPROVED: 'approve', CHANGES_REQUESTED: 'reject', COMMENTED: 'comment', DISMISSED: 'dismissed' };
 
-async function* pages(url, credential) {
+async function* pages(url, credential, onWait = () => {}) {
   let next = API + url;
   while (next) {
     const res = await fetch(next, {
@@ -30,10 +30,12 @@ async function* pages(url, credential) {
         ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
       },
     });
-    if (res.status === 403 || res.status === 429) {
-      // RFC 9110 Retry-After, else GitHub's documented x-ratelimit-reset (epoch seconds).
-      const after = Number(res.headers.get('retry-after')) ||
-        Math.max(1, Number(res.headers.get('x-ratelimit-reset')) - Date.now() / 1000);
+    // A limit, not a refusal: RFC 9110 Retry-After, or GitHub's x-ratelimit-remaining of 0 until x-ratelimit-reset (epoch seconds).
+    const retryAfter = Number(res.headers.get('retry-after'));
+    const spent = res.headers.get('x-ratelimit-remaining') === '0';
+    if ((res.status === 403 || res.status === 429) && (retryAfter || spent)) {
+      const after = retryAfter || Math.max(1, Number(res.headers.get('x-ratelimit-reset')) - Date.now() / 1000);
+      onWait(new Date(Date.now() + after * 1000));
       await new Promise((ok) => setTimeout(ok, after * 1000));
       continue;
     }
@@ -63,41 +65,41 @@ const line = (c) => {
   return to == null ? 'none' : `${c.path}#line=${from - 1},${to}`; // RFC 5147 line positions
 };
 
-export async function* importRepo({ owner, repo, credential, seats }) {
+export async function* importRepo({ owner, repo, credential, seats, onWait }) {
   const out = async (rec, request) => ({ rec: { ...rec, bodySha256: rec.body == null ? null : await sha256(rec.body) }, request });
   const req = (kind, login, alias, commit, detail) =>
     ['studio', 'import', 'import', kind, login, seatOf(seats, login), alias, commit, detail].join('\t');
 
-  for await (const p of pages(OPS['pulls/list'](owner, repo), credential)) {
+  for await (const p of pages(OPS['pulls/list'](owner, repo), credential, onWait)) {
     const alias = `github:pull/${p.number}`;
     const state = p.merged_at ? 'finalized' : p.state === 'closed' ? 'withdrawn' : 'open';
     yield out({ kind: 'change', alias, title: p.title, body: p.body, by: p.user?.login, at: p.created_at,
       base: p.base.sha, head: p.head.sha, baseRef: p.base.ref, headRef: p.head.ref, state,
       finalizedAt: p.merged_at, finalizedBy: null, finalizedCommit: p.merge_commit_sha }, req('change', p.user?.login, alias, p.head.sha, state));
-    for await (const r of pages(OPS['pulls/list-reviews'](owner, repo, p.number), credential)) {
+    for await (const r of pages(OPS['pulls/list-reviews'](owner, repo, p.number), credential, onWait)) {
       const v = VERDICT[r.state] ?? 'comment';
       yield out({ kind: 'verdict', change: alias, id: r.id, by: r.user?.login, commit: r.commit_id, verdict: v,
         at: r.submitted_at, body: r.body }, req('verdict', r.user?.login, alias, r.commit_id, v));
     }
-    for await (const c of pages(OPS['pulls/list-review-comments'](owner, repo, p.number), credential)) {
+    for await (const c of pages(OPS['pulls/list-review-comments'](owner, repo, p.number), credential, onWait)) {
       const commit = c.commit_id ?? c.original_commit_id;
       yield out({ kind: 'annotation', change: alias, thread: c.pull_request_review_id, id: c.id, by: c.user?.login,
         commit, path: c.path, lines: line(c).split('#')[1] ?? null, outdated: c.line == null, resolved: null,
         replyTo: c.in_reply_to_id ?? null, at: c.created_at, body: c.body }, req('annotation', c.user?.login, alias, commit, line(c)));
     }
-    for await (const m of pages(OPS['issues/list-comments'](owner, repo, p.number), credential)) {
+    for await (const m of pages(OPS['issues/list-comments'](owner, repo, p.number), credential, onWait)) {
       yield out({ kind: 'message', conversation: alias, id: m.id, by: m.user?.login, at: m.created_at, body: m.body },
         req('message', m.user?.login, alias, 'none', 'none'));
     }
   }
-  for await (const i of pages(OPS['issues/list-for-repo'](owner, repo), credential)) {
+  for await (const i of pages(OPS['issues/list-for-repo'](owner, repo), credential, onWait)) {
     if (i.pull_request) continue; // a pull is imported as a change above
     const alias = `github:issue/${i.number}`;
     yield out({ kind: 'ticket', alias, title: i.title, body: i.body, by: i.user?.login, at: i.created_at,
       state: i.state, closedAt: i.closed_at, labels: (i.labels || []).map((l) => l.name ?? l) },
       req('ticket', i.user?.login, alias, 'none', i.state));
     if (!i.comments) continue;
-    for await (const m of pages(OPS['issues/list-comments'](owner, repo, i.number), credential)) {
+    for await (const m of pages(OPS['issues/list-comments'](owner, repo, i.number), credential, onWait)) {
       yield out({ kind: 'message', conversation: alias, id: m.id, by: m.user?.login, at: m.created_at, body: m.body },
         req('message', m.user?.login, alias, 'none', 'none'));
     }

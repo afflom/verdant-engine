@@ -57,7 +57,7 @@
       "owningManagerId": "mgr-knowledge-provenance",
       "category": "in-process",
       "passed": true,
-      "durationMs": 1,
+      "durationMs": 0,
       "detail": "fidelity_open=0 frontier_valid=true"
     },
     {
@@ -69,5 +69,5 @@
       "detail": "total=267 (rust=111, test=30, lex=72, feature=3, model=20, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "45b9ee5afe2c9ebd445da50b8fa40c7fd24c42839356fc5dbbbd643e48fdacf0"
+  "reportKappaHex": "5994dd781f5426dd097ded8c4fd8e7dfb06309852b1b3743b690374b0fdb621c"
 }
