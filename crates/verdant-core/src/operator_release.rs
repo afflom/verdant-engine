@@ -37,6 +37,16 @@ impl VerdantOperatorChannel {
                 detail: "no lifted site assets found to pack into release .holo".to_string(),
             });
         }
+        let missing = missing_kernel_inputs(&files);
+        if !missing.is_empty() {
+            return Err(ObserverModelError::CommunicationEnvelopeRejected {
+                channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
+                detail: format!(
+                    "refused release pack: the site lacks {} that Pages ships with the kernel (run `node scripts/build-site.mjs`)",
+                    missing.join(", ")
+                ),
+            });
+        }
         let mut vcs = VerdantVcs::new();
         let ref_name = format!("refs/releases/v{}", version.trim());
         let commit = vcs
@@ -77,6 +87,12 @@ impl VerdantOperatorChannel {
             channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
             detail: format!("pack release capsule failed: {e}"),
         })?;
+        if let Some(detail) = kernel_ceiling_refusal(repo_root, capsule.holo_bytes.len()) {
+            return Err(ObserverModelError::CommunicationEnvelopeRejected {
+                channel: CommunicationChannelKind::OrganToOrgan.slug().to_string(),
+                detail,
+            });
+        }
         let relays = if stitch_relays.is_empty() {
             vec!["./shards".to_string()]
         } else {

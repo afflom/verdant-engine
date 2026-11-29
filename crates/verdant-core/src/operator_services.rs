@@ -8,7 +8,10 @@
 use super::*;
 
 /// Service parts packed as their own Prisms (`<part>/` in the distilled site tree).
-pub const SERVICE_PRISM_PARTS: &[&str] = &["studio", "catalogs", "demo", "docs", "forge"];
+/// `starter/` is the Browser 3D Starter the frame routes (`stitch://verdant/starter`); it is a
+/// service like the others, so the kernel carries its pin and not its files (`VE-91`).
+pub const SERVICE_PRISM_PARTS: &[&str] =
+    &["studio", "catalogs", "demo", "docs", "forge", "starter"];
 
 /// Kernel-capsule path of the service pins, keyed by part.
 pub const SERVICE_PINS_PATH: &str = "generated/service-pins.json";
@@ -29,6 +32,36 @@ pub struct ServicePrismPin {
     pub total_shards_n: u8,
     /// Shard files, relative to the release `shards/` directory.
     pub shard_files: Vec<String>,
+}
+
+/// The kernel inputs Pages ships that a distilled site tree lacks (`VE-91`): Studio and the
+/// catalogs load `app.holo`, and the frame routes every service part by the pin the kernel carries,
+/// so a tree without them packs a smaller kernel than the one subscribers are served.
+pub fn missing_kernel_inputs(files: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
+    let mut missing = Vec::new();
+    if !files.contains_key("app.holo") {
+        missing.push("app.holo".to_string());
+    }
+    for part in SERVICE_PRISM_PARTS {
+        let prefix = format!("{part}/");
+        if !files.keys().any(|p| p.starts_with(&prefix)) {
+            missing.push(prefix);
+        }
+    }
+    missing
+}
+
+/// The refusal for a kernel capsule of `capsule_bytes` over the repository's
+/// `max_release_capsule_bytes` (`VE-91`), read from the same `model/parametric-ratchet.toml` the
+/// local ratchet reads, so a pack on Pages and one on a contributor's machine fail alike.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn kernel_ceiling_refusal(repo_root: &Path, capsule_bytes: usize) -> Option<String> {
+    let max = crate::ratchet_sync::surface_ceiling(repo_root, "max_release_capsule_bytes")?;
+    (capsule_bytes as u64 > max).then(|| {
+        format!(
+            "refused release pack: kernel capsule is {capsule_bytes} bytes, over max_release_capsule_bytes {max} (model/parametric-ratchet.toml)"
+        )
+    })
 }
 
 fn refused(detail: String) -> ObserverModelError {

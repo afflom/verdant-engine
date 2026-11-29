@@ -130,23 +130,6 @@ await ensureVerifiedHolo();
 await syncVendor();
 await syncStarter();
 execFileSync(process.execPath, ["bootstrap/page.mjs", "site"], { cwd: root, stdio: "inherit" });
-{
-  const { minify } = await import("terser");
-  const wrDir = join(siteDir, "worker-runtime");
-  for (const name of await readdir(wrDir).catch(() => [])) {
-    if (!name.endsWith(".mjs")) continue;
-    const p = join(wrDir, name);
-    const src = await readFile(p, "utf8");
-    const out = await minify(src, { module: true, compress: { passes: 2 }, mangle: true });
-    if (out.code) await writeFile(p, out.code);
-  }
-  const starterGame = join(siteDir, "starter", "game.mjs");
-  const gameSrc = await readFile(starterGame, "utf8").catch(() => null);
-  if (gameSrc) {
-    const out = await minify(gameSrc, { module: true, compress: { passes: 2 }, mangle: true });
-    if (out.code) await writeFile(starterGame, out.code);
-  }
-}
 execFileSync(process.execPath, ["bootstrap/precache.mjs", "site"], { cwd: root, stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/enforce-prism-contracts.mjs"], { cwd: root, stdio: "inherit" });
 

@@ -1027,4 +1027,8 @@ mod operator_seal;
 #[path = "operator_services.rs"]
 mod operator_services;
 #[cfg(not(target_arch = "wasm32"))]
-pub use operator_services::{ServicePrismPin, SERVICE_PINS_PATH, SERVICE_PRISM_PARTS};
+#[cfg(not(target_arch = "wasm32"))]
+pub use operator_services::kernel_ceiling_refusal;
+pub use operator_services::{
+    missing_kernel_inputs, ServicePrismPin, SERVICE_PINS_PATH, SERVICE_PRISM_PARTS,
+};

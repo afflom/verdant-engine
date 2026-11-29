@@ -168,3 +168,12 @@ artifact = "catalogs/git/git-diff.json"
 checksum = "2199d60a42bbd2a80a6d98928de185d51681e4f6dad6417313ef1ff96f4ac64e"
 statement = "git diff pairs two trees' paths by name with raw status letters A, D, M, R and T, finds renames exactly by blob, then by unique basename, then by span-hash similarity of at least 50%, and writes Myers hunks with the indent heuristic, three lines of context and a function line in the unified format."
 realized_by = ["VE-90"]
+
+[[authority]]
+id = "AUTH-DEFLATE-GZIP"
+name = "DEFLATE 1.3 and GZIP 4.3 (RFC 1951, RFC 1952), with Zopfli's encoder method"
+citation = "P. Deutsch, RFC 1951 DEFLATE Compressed Data Format Specification version 1.3 (https://www.rfc-editor.org/rfc/rfc1951) and RFC 1952 GZIP file format specification version 4.3 (https://www.rfc-editor.org/rfc/rfc1952); J. Alakuijala and L. Vandevenne, Data compression using Zopfli, Google, 2013 (https://github.com/google/zopfli); zlib deflate.h match hashing (https://github.com/madler/zlib)"
+artifact = "catalogs/deflate/deflate-format.json"
+checksum = "c09ff97ac429de91b92cf67878b47552a93d2c9126a59398abf14295586f9768"
+statement = "A DEFLATE stream is a series of stored, fixed-Huffman or dynamic-Huffman blocks of literals and length-distance pairs within a 32 KiB window, each dynamic block carrying its own run-length coded code lengths; a gzip member wraps one such stream in a 10-byte header, a CRC-32 and the input length. Any parse of the input is a valid stream, so an encoder may search for the cheapest one."
+realized_by = ["VE-91"]

@@ -9,14 +9,10 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 #[cfg(feature = "capsule-gzip")]
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read};
 
 #[cfg(feature = "capsule-gzip")]
 use flate2::bufread::GzDecoder;
-#[cfg(feature = "capsule-gzip")]
-use flate2::write::GzEncoder;
-#[cfg(feature = "capsule-gzip")]
-use flate2::Compression;
 use serde::{Deserialize, Serialize};
 
 use crate::digest::{sha256_hex as sha256_hex_raw, sha256_hex_tagged as digest_sha256_hex_tagged};
@@ -765,16 +761,20 @@ impl VerdantReleaseCapsule {
         }
         #[cfg(feature = "capsule-gzip")]
         let (compression, body_bytes) = {
-            let mut gz = GzEncoder::new(Vec::new(), Compression::best());
-            gz.write_all(&raw_body)
+            // Verdant's own optimal-parse encoder (`VE-91`); the body is checked by inflating it
+            // back before it is sealed, so an encoder fault refuses the pack instead of shipping.
+            let gz_body = crate::deflate_optimal::gzip_optimal(&raw_body);
+            let mut inflated = Vec::with_capacity(raw_body.len());
+            GzDecoder::new(Cursor::new(&gz_body[..]))
+                .read_to_end(&mut inflated)
                 .map_err(|e| StitchCustodyError::PayloadDigestMismatch {
-                    detail: format!("gzip release capsule body: {e}"),
+                    detail: format!("inflate packed release capsule body: {e}"),
                 })?;
-            let gz_body = gz
-                .finish()
-                .map_err(|e| StitchCustodyError::PayloadDigestMismatch {
-                    detail: format!("finish gzip release capsule body: {e}"),
-                })?;
+            if inflated != raw_body {
+                return Err(StitchCustodyError::PayloadDigestMismatch {
+                    detail: "packed release capsule body does not inflate to its files".to_string(),
+                });
+            }
             if gz_body.len() < raw_body.len() {
                 (Some("gzip".to_string()), gz_body)
             } else {

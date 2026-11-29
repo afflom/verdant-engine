@@ -45,6 +45,8 @@ pub mod catalog_pin;
 pub mod character;
 pub mod collision;
 pub mod cybernetics;
+#[cfg(feature = "capsule-gzip")]
+pub mod deflate_optimal;
 pub mod digest;
 pub mod ecs;
 pub mod error;

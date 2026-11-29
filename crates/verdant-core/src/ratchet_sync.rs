@@ -137,6 +137,15 @@ fn parse_toml_u64(raw: &str, key: &str) -> Option<u64> {
     None
 }
 
+/// A `[surface_ratchet]` ceiling from `model/parametric-ratchet.toml`, or `None` when the
+/// repository carries no ratchet (`VE-91`: `release pack` holds the kernel to the same ceiling the
+/// local ratchet reads, so a pack on Pages and one on a contributor's machine fail alike).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn surface_ceiling(repo_root: &Path, key: &str) -> Option<u64> {
+    let raw = std::fs::read_to_string(repo_root.join("model/parametric-ratchet.toml")).ok()?;
+    parse_toml_u64(&raw, key)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn parse_toml_string(raw: &str, key: &str) -> Option<String> {
     let prefix = format!("{key} = \"");

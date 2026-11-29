@@ -532,6 +532,14 @@ impl VerdantOperatorChannel {
                 || rel_str == "llms.txt"
                 || rel_str == "card.html"
                 || rel_str == "card.css"
+                // The Pages gateway shell `bootstrap/page.mjs` renders: the root page, its web
+                // app manifest and the install icons only that manifest and page name. Like
+                // `og.png`, Pages serves them beside the kernel; no frame route reaches them
+                // (`VE-91`).
+                || rel_str == "index.html"
+                || rel_str == "manifest.webmanifest"
+                || rel_str == "icons"
+                || rel_str.starts_with("icons/")
                 || rel_str == "worker-runtime/packaging.json"
                 || rel_str.ends_with(".txt")
                 || rel_str.ends_with(".md")

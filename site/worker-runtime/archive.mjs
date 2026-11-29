@@ -1,1 +1,522 @@
-import{DigestMismatchError as e,fail as t}from"./errors.mjs";import{blake3Hex as n,kappa as a}from"./blake3.mjs";import{isUorc as o,labelOf as s,layout as i,readObjects as r,writeObjects as c}from"./uorc.mjs";import{sha256HexSync as l}from"./sha256.mjs";export const MAGIC="HOLO";export const VERSION=4;export const MANIFEST_SCHEMA_V5="prism/holo/5";export const PROVENANCE_SCHEMA_V5="prismpm/model-provenance/2";export const MANIFEST_SCHEMA_V6="prism/holo/6";export const PROVENANCE_SCHEMA_V6="prismpm/model-provenance/3";export const EVALUATOR_PROVENANCE_SCHEMA="prismpm/evaluator-provenance/1";const h={5:"prism/holo/5",6:"prism/holo/6"};export const OPTIONAL_ROLES_V6=Object.freeze(["snapshot","sources"]);export const SOURCES_SCHEMA="prism/model-sources/1";const p="lexlean-semantic-snapshot",f=Object.freeze(["prism.toml","lexlean.toml","lexlean.lock","lakefile.toml","lean-toolchain","lake-manifest.json"]);export function isSourcePath(e){if("string"!=typeof e||0===e.length||e.length>1024||e.includes("\\")||/[\u0000-\u001f]/.test(e))return!1;const t=e.split("/");return!t.some(e=>""===e||"."===e||".."===e)&&(!!f.includes(e)||!!("src"===t[0]&&t.length>=2&&e.endsWith(".lex.tex")&&".lex.tex"!==t[t.length-1])||"language"===t[0]&&t.length>=2)}const d=(e,t)=>{const n=(new TextEncoder).encode(e),a=(new TextEncoder).encode(t);for(let e=0;e<Math.min(n.length,a.length);e++)if(n[e]!==a[e])return n[e]-a[e];return n.length-a.length};export function readSources(e){let n,a;try{n=r(e,{objects:4097,bytes:2**28})}catch(e){t("archive.sources",`the sources object does not read: ${e.message}`)}2!==e[5]&&t("archive.sources","the sources object is not a holo v6 container");try{a=JSON.parse(m.decode(n[0]))}catch{t("archive.sources","the sources index is not JSON")}return canonicalJson(a)===m.decode(n[0])&&a?.schema===SOURCES_SCHEMA&&Array.isArray(a.files)&&2===Object.keys(a).length||t("archive.sources",`the sources index is not canonical ${SOURCES_SCHEMA}`),0===a.files.length&&t("archive.sources","the sources index lists no file"),a.files.length!==n.length-1&&t("archive.sources","the sources index and the container hold different numbers of files"),a.files.map((e,o)=>{e&&"object"==typeof e&&"kappa,length,path"===Object.keys(e).sort().join()||t("archive.sources",`sources file ${o} is not { path, kappa, length }`),isSourcePath(e.path)||t("archive.sources",`sources file ${JSON.stringify(e.path)} is not a file that decides the model`),o>0&&d(a.files[o-1].path,e.path)>=0&&t("archive.sources","the sources paths are not unique and sorted by their bytes");const i=n[o+1];return e.kappa===s(6,i)&&e.length===i.length||t("archive.sources",`sources file ${e.path} is not the bytes the index names`),{path:e.path,bytes:i}})}export function sourcesArchive(e){const n=e.filter(e=>isSourcePath(e.path)).sort((e,t)=>d(e.path,t.path));0===n.length&&t("archive.sources","no file that decides the model: an empty set is not a sources object");for(let e=1;e<n.length;e++)n[e-1].path===n[e].path&&t("archive.sources",`the path ${n[e].path} is given twice`);const a={files:n.map(e=>({kappa:s(6,e.bytes),length:e.bytes.length,path:e.path})),schema:SOURCES_SCHEMA};return c([_.encode(canonicalJson(a)),...n.map(e=>e.bytes)],6)}const u={5:PROVENANCE_SCHEMA_V5,6:PROVENANCE_SCHEMA_V6};export const ROLES_V5=Object.freeze(["manifest","source-manifest","provenance","capabilities","guest","view","model"]);export const ROLE_ATTESTATIONS="attestations";export const KIND=Object.freeze({APP_MANIFEST:15,METADATA:8,EXTENSION:14,CONTENT_BLOB:16});export const LABEL_LENGTH=71;export const FOOTER_LENGTH=32;export const HEADER_LENGTH=10;export const TABLE_ENTRY_LENGTH=24;export const DIRECTORY_EXTENSION="https://hologram.foundation/extension/application-directory/v1";export const MODEL_EXTENSION="https://uor.foundation/extension/prismpm-model/v1";export const APP_MANIFEST_URI="https://hologram.foundation/realization/app-manifest";export const MANIFEST_LENGTH=356;export const MANIFEST_PREFIX_LENGTH=57;export const MANIFEST_SUFFIX_HEX="5200000000000000020000000008000000686f6c6f5f72756e1a000000686f6c6f6772616d3a67756573742f636f72652d7761736d4031030a000000696e6465782e68746d6c08000000706f727461626c6500000000";const m=new TextDecoder("utf-8",{fatal:!0});export function asBytes(e){return e instanceof Uint8Array?e:e instanceof ArrayBuffer?new Uint8Array(e):ArrayBuffer.isView(e)?new Uint8Array(e.buffer,e.byteOffset,e.byteLength):void t("archive.input","expected bytes (Uint8Array or ArrayBuffer)")}function b(e,n){const a=e.getBigUint64(n,!0);return a>BigInt(Number.MAX_SAFE_INTEGER)&&t("archive.bounds",`field at ${n} exceeds 2^53`),Number(a)}function y(e){if(71!==e.length)return!1;for(let t=0;t<7;t++)if(e[t]!=="blake3:".charCodeAt(t))return!1;for(let t=7;t<71;t++){const n=e[t];if(!(n>=48&&n<=57||n>=97&&n<=102))return!1}return!0}export function parseArchive(r){const c=asBytes(r);if(o(c))return function(n){const{format:a,objects:o,sealed:r,seal:c,preimage:l}=i(n),p=e=>s(a,e);let f=[];if(6===a&&o.length>0)try{f=function(e){const t=new Set(Array.isArray(e?.objects)?e.objects.map(e=>e?.role):[]);return OPTIONAL_ROLES_V6.filter(e=>t.has(e))}(JSON.parse(m.decode(o[0].bytes)))}catch{f=[]}const d=ROLES_V5.length+f.length;o.length!==d&&o.length!==d+1&&t("archive.bounds",`a v${a} application holo holds ${d} objects, or ${d+1} when signed; this one holds ${o.length}`);const u=[...ROLES_V5,...f,"attestations"],b=o.map((e,t)=>({index:t,kind:u[t],offset:e.offset,length:e.length,body:e.bytes})),y=(n,a)=>{try{return m.decode(n)}catch{if(!r)throw new e(`integrity failure: the holo was altered: its seal does not match, and ${a} is not UTF-8`,{check:"holo.integrity"});return t("archive.manifest",`${a} is not UTF-8`)}},E=y(o[0].bytes,"the manifest");let _;try{_=JSON.parse(E)}catch(n){if(!r)throw new e("integrity failure: the holo was altered: its seal does not match",{check:"holo.integrity",cause:n});t("archive.manifest",`the manifest is not JSON: ${n.message}`)}_?.schema!==h[a]&&t("archive.manifest",`the manifest schema is ${JSON.stringify(_?.schema)}, expected ${h[a]}`);const x=e=>Array.isArray(_.layers)?_.layers.find(t=>t.kind===e):void 0,A=[_.requires,x("wasm")?.kappa,x("view")?.kappa],O=[3,4,5,6,...f.map((e,t)=>ROLES_V5.length+t)].map(e=>({label:p(o[e].bytes),content:o[e].bytes,section:e})),S=[{name:MODEL_EXTENSION,payload:o[2].bytes,text:y(o[2].bytes,"the provenance object"),section:2}];if(o.length>d){const e=o[d].bytes;S.push({name:"https://uor.foundation/extension/attestation-bundle/v1",payload:e,text:y(e,"the attestation object"),section:d})}const N=y(o[1].bytes,"the source manifest"),k=Array.isArray(_.objects)?_.objects:[],T=[1,3,4,5,6,...f.map((e,t)=>ROLES_V5.length+t)].map(e=>({role:u[e],kappa:p(o[e].bytes),length:o[e].length})),$=T.filter((e,t)=>k[t]?.role!==e.role||k[t]?.kappa!==e.kappa||k[t]?.length!==e.length).map(e=>({section:u.indexOf(e.role),label:k.find(t=>t.role===e.role)?.kappa??null,actual:e.kappa}));k.length!==T.length&&$.push({section:null,label:null,actual:null});const w=v(c);return{format:a,bytes:n,body:l,version:a,flags:0,sections:b,manifest:{uri:h[a],labels:A,section:0},holoManifest:_,metadata:{text:N,section:1},extensions:S,blobs:O,footer:w,fingerprint:r?w:null,kappa:p(n),optional:f,optionalProblem:g(f,o,N),verification:{footer:r,seal:r,labels:0===$.length,labelMismatches:$}}}(c);c.length<42&&t("archive.bounds","archive shorter than header and footer");const l=new DataView(c.buffer,c.byteOffset,c.byteLength),p=String.fromCharCode(c[0],c[1],c[2],c[3]);p!==MAGIC&&t("archive.magic",`expected magic ${MAGIC}, found ${JSON.stringify(p)}`);const f=l.getUint16(4,!0);4!==f&&t("archive.version",`expected physical version 4, found ${f}`);const d=l.getUint16(6,!0);0!==d&&t("archive.flags",`expected flags 0, found ${d}`);const u=l.getUint16(8,!0),_=10+24*u,x=c.length-32;_>x&&t("archive.bounds",`section table of ${u} entries overruns the archive`);const A=[];let O=_;for(let e=0;e<u;e++){const n=10+24*e,a=b(l,n),o=b(l,n+8),s=b(l,n+16);o!==O&&t("archive.bounds",`section ${e} starts at ${o}, expected ${O}`),o+s>x&&t("archive.bounds",`section ${e} overruns the archive body`),A.push({index:e,kind:a,offset:o,length:s,body:c.subarray(o,o+s)}),O=o+s}O!==x&&t("archive.bounds",`sections end at ${O}, body ends at ${x}`);const S=c.subarray(0,x),N=E(c.subarray(x)),k=n(S),T=[],$=(n,a,o)=>{try{return m.decode(n)}catch{if(N!==k)throw new e(`integrity failure: the holo was altered: the footer is not the BLAKE3 of the body, and ${o} is not UTF-8`,{check:"holo.integrity"});return t(a,`${o} is not UTF-8`)}};let w=null,I=null;const M=[],R=[];try{for(const e of A){const n=e.body;switch(e.kind){case KIND.APP_MANIFEST:{356!==n.length&&t("archive.manifest",`application manifest is ${n.length} bytes, expected 356`);const a=n.indexOf(0);52!==a&&t("archive.manifest","application manifest URI has the wrong length");const o=$(n.subarray(0,a),"archive.manifest","the application manifest URI");o!==APP_MANIFEST_URI&&t("archive.manifest",`application manifest URI is ${o}`);const s=new DataView(n.buffer,n.byteOffset+a+1,4).getUint32(0,!0);3!==s&&t("archive.manifest",`application manifest declares ${s} labels, expected 3`);const i=[];for(let e=0;e<3;e++){const a=n.subarray(57+71*e,57+71*(e+1));y(a)||t("archive.manifest",`application manifest label ${e} is not a blake3 label`),i.push(m.decode(a))}const r=n.subarray(270);E(r)!==MANIFEST_SUFFIX_HEX&&t("archive.manifest","application manifest layer suffix is not the Wire constant"),w&&t("archive.manifest","more than one application manifest"),w={uri:o,labels:i,suffix:r,section:e.index};break}case KIND.METADATA:I&&t("archive.metadata","more than one metadata section"),I={text:$(n,"archive.metadata",`metadata section ${e.index}`),section:e.index};break;case KIND.EXTENSION:{n.length<2&&t("archive.extension","extension shorter than its name length");const a=n[0]|n[1]<<8;2+a>n.length&&t("archive.extension","extension name overruns the section");const o=$(n.subarray(2,2+a),"archive.extension",`the name of extension section ${e.index}`),s=n.subarray(2+a);M.push({name:o,payload:s,text:$(s,"archive.extension",`extension ${o}`),section:e.index});break}case KIND.CONTENT_BLOB:{n.length<71&&t("archive.blob","content blob shorter than its label");const o=n.subarray(0,71);y(o)||t("archive.blob",`content blob ${R.length} has no blake3 label`);const s=m.decode(o),i=n.subarray(71),r=a(i);r!==s&&T.push({section:e.index,label:s,actual:r}),R.push({label:s,content:i,section:e.index});break}default:t("archive.kind",`unknown section kind ${e.kind} at section ${e.index}`)}}w||t("archive.manifest","no application manifest section")}catch(t){if(N!==k&&t?.code!==e.code&&!(t instanceof e))throw new e(`integrity failure: the holo was altered: the footer is not the BLAKE3 of the body (${t.code??"parse"}: ${t.message})`,{check:"holo.integrity",cause:t});throw t}return{bytes:c,body:S,version:f,flags:d,sections:A,manifest:w,metadata:I,extensions:M,blobs:R,footer:N,fingerprint:k,verification:{footer:N===k,labels:0===T.length,labelMismatches:T}}}const v=e=>Array.from(e,e=>e.toString(16).padStart(2,"0")).join("");function g(e,t,n){const a=n=>e.includes(n)?t[ROLES_V5.length+e.indexOf(n)].bytes:null,o=a("snapshot");if(o){let e;try{e=JSON.parse(n)?.files?.find(e=>e.kind===p)}catch{e=void 0}if(!e)return`the holo carries a snapshot, and its source manifest names no ${p}`;if(e.sha256!==l(o))return`the snapshot object's sha256 is not the source manifest's ${p}`}const s=a("sources");if(s)try{readSources(s)}catch(e){return e.message}return null}function E(e){let t="";for(const n of e)t+=n.toString(16).padStart(2,"0");return t}export const holoDigest=e=>e.format>=5?e.kappa:`blake3:${e.fingerprint}`;export function canonicalJson(e){return Array.isArray(e)?`[${e.map(canonicalJson).join(",")}]`:e&&"object"==typeof e?`{${Object.keys(e).sort().map(t=>`${JSON.stringify(t)}:${canonicalJson(e[t])}`).join(",")}}`:JSON.stringify(e)}export function resolveArchive(e){if(e.format>=5)return function(e){const n=e.holoManifest,a=JSON.parse(e.extensions.find(e=>e.name===MODEL_EXTENSION).text),[o,i,r,c]=e.blobs,l=n.layers?.find(e=>"wasm"===e.kind),h=n.layers?.find(e=>"view"===e.kind),p=["hologram:guest/core-wasm@2","hologram:guest/core-wasm@3"].includes(l?.contract)?"holo_step":"holo_run";l&&l.entry===p||t("archive.directory",`the manifest has no wasm layer entered at ${p}`),h||t("archive.directory","the manifest has no view layer");const f=s(e.format,e.sections[0].body),d=canonicalJson(n)===m.decode(e.sections[0].body)&&n.requires===o.label&&l.kappa===i.label&&h.kappa===r.label&&(a.schema===u[e.format]||6===e.format&&a.schema===EVALUATOR_PROVENANCE_SCHEMA)&&a.guest_content_kappa===i.label&&a.model_content_kappa===c.label&&a.view_binding?.view_content_kappa===r.label&&a.application_kappa===f&&canonicalJson(a)===e.extensions.find(e=>e.name===MODEL_EXTENSION).text&&!e.optionalProblem;let b;try{b=JSON.parse(m.decode(c.content))}catch(e){t("archive.model",`model document is not JSON: ${e.message}`)}return{directory:{schema_version:e.format,primary_layer:0,requires_kappa:n.requires,layers:n.layers.map(e=>({...e,content_kappa:e.kappa}))},manifest:n,provenance:a,modelDocument:b,guest:i,view:r,model:c,capabilities:o,identities:{archiveFingerprint:e.fingerprint,footer:e.footer,archiveKappa:e.kappa,basis:n.basis??null,guestKappa:i.label,viewKappa:r.label,modelKappa:c.label,capabilitiesKappa:o.label,applicationKappa:f,verified:e.verification.seal&&e.verification.labels&&d,consistent:d}}}(e);const n=t=>e.extensions.find(e=>e.name===t),a=n(DIRECTORY_EXTENSION),o=n(MODEL_EXTENSION);a||t("archive.directory",`missing extension ${DIRECTORY_EXTENSION}`),o||t("archive.provenance",`missing extension ${MODEL_EXTENSION}`);const i=JSON.parse(a.text),r=JSON.parse(o.text),c=new Map(e.blobs.map(e=>[e.label,e])),l=(e,n)=>{const a=c.get(e);return a||t("archive.directory",`${n} ${e} is not a content blob of this archive`),a},h=Array.isArray(i.layers)?i.layers:[],p=h.find(e=>"wasm"===e.kind),f=h.find(e=>"view"===e.kind);p||t("archive.directory","application directory has no wasm layer"),f||t("archive.directory","application directory has no view layer"),"holo_run"!==p.entry&&t("archive.directory",`wasm layer entry is ${p.entry}, expected holo_run`),"string"!=typeof r.model_content_kappa&&t("archive.provenance","model extension names no model_content_kappa");const d=l(p.content_kappa,"wasm layer"),b=l(f.content_kappa,"view layer"),y=l(r.model_content_kappa,"model document"),v=l(i.requires_kappa,"capability set"),g=r.guest_content_kappa===p.content_kappa&&e.manifest.labels.includes(p.content_kappa)&&e.manifest.labels.includes(f.content_kappa)&&e.manifest.labels.includes(i.requires_kappa)&&e.manifest.uri===APP_MANIFEST_URI;let E;try{E=JSON.parse(m.decode(y.content))}catch(e){t("archive.model",`model document is not JSON: ${e.message}`)}return{directory:i,provenance:r,modelDocument:E,guest:d,view:b,model:y,capabilities:v,identities:{archiveFingerprint:e.fingerprint,footer:e.footer,guestKappa:d.label,viewKappa:b.label,modelKappa:y.label,capabilitiesKappa:v.label,applicationKappa:r.application_kappa??null,verified:e.verification.footer&&e.verification.labels&&g,consistent:g}}}const _=new TextEncoder,x=/^sha256:[0-9a-f]{64}$/;function A(e,t){let n=null;const a=e=>"string"==typeof e?t.has(e)?t.get(e):(x.test(e)&&(n??=e),e):Array.isArray(e)?e.map(a):e&&"object"==typeof e?Object.fromEntries(Object.entries(e).map(([e,t])=>[e,a(t)])):e;return{value:a(e),unmapped:n}}export function upgradeToV6(e){const n=e&&"object"==typeof e&&Array.isArray(e.sections)?e:parseArchive(asBytes(e));if(6===n.format)return n.bytes.slice();5!==n.format&&t("archive.version",`only a holo v5 is upgraded to v6; this is a holo v${n.format}`),n.sections.length!==ROLES_V5.length&&t("attestation.format","a signed holo v5 is not upgraded: its statements name v5 subjects; strip them, upgrade, and sign the holo v6");const a=resolveArchive(n);a.identities.verified||t("archive.manifest","only a holo v5 that verifies is upgraded to v6");const o=n.sections.map(e=>e.body),i=new Map([1,3,4,5,6].map(e=>[s(5,o[e]),s(6,o[e])])),{basis:r,...l}=a.manifest,h=A({...l,schema:"prism/holo/6"},i);void 0!==r&&(h.value.basis=r),h.unmapped&&t("archive.manifest",`the manifest names ${h.unmapped}, which is not an object of this holo, so it has no blake3 label here`);const p=_.encode(canonicalJson(h.value));i.set(a.identities.applicationKappa,s(6,p));const f=A({...a.provenance,schema:PROVENANCE_SCHEMA_V6},i);return f.unmapped&&t("archive.manifest",`the provenance names ${f.unmapped}, which is not an object of this holo, so it has no blake3 label here`),o[0]=p,o[2]=_.encode(canonicalJson(f.value)),c(o,6)}export function withModelFiles(e,{snapshot:n,sources:a}={}){const o=e&&"object"==typeof e&&Array.isArray(e.sections)?e:parseArchive(asBytes(e));6!==o.format&&t("archive.version","only a holo v6 carries a snapshot or sources"),o.sections.length!==ROLES_V5.length&&t("attestation.format","a signed holo, or one that already carries a snapshot or sources, is not changed: build it again");const i=resolveArchive(o);i.identities.verified||t("archive.manifest","only a holo v6 that verifies is given a snapshot or sources");const r=o.sections.map(e=>e.body),h=[],f=JSON.parse(m.decode(r[1]));if(n){const e={kind:p,sha256:l(n)};f.files=[...(f.files??[]).filter(e=>e.kind!==p),e],h.push(["snapshot",n])}if(a&&h.push(["sources",sourcesArchive(a)]),0===h.length)return o.bytes.slice();r[1]=_.encode(canonicalJson(f));const d=(e,t)=>({kappa:s(6,t),length:t.length,role:e}),u={...i.manifest,objects:[d("source-manifest",r[1]),...[3,4,5,6].map(e=>d(ROLES_V5[e],r[e])),...h.map(([e,t])=>d(e,t))]};return r[0]=_.encode(canonicalJson(u)),r[2]=_.encode(canonicalJson({...i.provenance,application_kappa:s(6,r[0])})),c([...r,...h.map(([,e])=>e)],6)}
+import { DigestMismatchError, fail } from './errors.mjs';
+import { blake3Hex, kappa as v4Label } from './blake3.mjs';
+import { isUorc, labelOf, layout, readObjects, writeObjects } from './uorc.mjs';
+import { sha256HexSync } from './sha256.mjs';
+export const MAGIC = 'HOLO';
+export const VERSION = 4;
+export const MANIFEST_SCHEMA_V5 = 'prism/holo/5';
+export const PROVENANCE_SCHEMA_V5 = 'prismpm/model-provenance/2';
+export const MANIFEST_SCHEMA_V6 = 'prism/holo/6';
+export const PROVENANCE_SCHEMA_V6 = 'prismpm/model-provenance/3';
+export const EVALUATOR_PROVENANCE_SCHEMA = 'prismpm/evaluator-provenance/1';
+const MANIFEST_SCHEMA = { 5: MANIFEST_SCHEMA_V5, 6: MANIFEST_SCHEMA_V6 };
+export const OPTIONAL_ROLES_V6 = Object.freeze(['snapshot', 'sources']);
+export const SOURCES_SCHEMA = 'prism/model-sources/1';
+const SNAPSHOT_SOURCE_KIND = 'lexlean-semantic-snapshot';
+const SOURCE_FILES = Object.freeze(['prism.toml', 'lexlean.toml', 'lexlean.lock', 'lakefile.toml', 'lean-toolchain', 'lake-manifest.json']);
+export function isSourcePath(path) {
+  if (typeof path !== 'string' || path.length === 0 || path.length > 1024 || path.includes('\\') || /[\u0000-\u001f]/.test(path)) return false;
+  const parts = path.split('/');
+  if (parts.some((part) => part === '' || part === '.' || part === '..')) return false;
+  if (SOURCE_FILES.includes(path)) return true;
+  if (parts[0] === 'src' && parts.length >= 2 && path.endsWith('.lex.tex') && parts[parts.length - 1] !== '.lex.tex') return true;
+  return parts[0] === 'language' && parts.length >= 2;
+}
+const byBytes = (a, b) => {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return x.length - y.length;
+};
+export function readSources(bytes) {
+  let objects;
+  try {
+    objects = readObjects(bytes, { objects: 4097, bytes: 2 ** 28 });
+  } catch (cause) {
+    fail('archive.sources', `the sources object does not read: ${cause.message}`);
+  }
+  if (bytes[5] !== 2) fail('archive.sources', 'the sources object is not a holo v6 container');
+  let index;
+  try {
+    index = JSON.parse(decoder.decode(objects[0]));
+  } catch {
+    fail('archive.sources', 'the sources index is not JSON');
+  }
+  if (canonicalJson(index) !== decoder.decode(objects[0]) || index?.schema !== SOURCES_SCHEMA || !Array.isArray(index.files) || Object.keys(index).length !== 2) {
+    fail('archive.sources', `the sources index is not canonical ${SOURCES_SCHEMA}`);
+  }
+  if (index.files.length === 0) fail('archive.sources', 'the sources index lists no file');
+  if (index.files.length !== objects.length - 1) fail('archive.sources', 'the sources index and the container hold different numbers of files');
+  return index.files.map((file, i) => {
+    if (!file || typeof file !== 'object' || Object.keys(file).sort().join() !== 'kappa,length,path') fail('archive.sources', `sources file ${i} is not { path, kappa, length }`);
+    if (!isSourcePath(file.path)) fail('archive.sources', `sources file ${JSON.stringify(file.path)} is not a file that decides the model`);
+    if (i > 0 && byBytes(index.files[i - 1].path, file.path) >= 0) fail('archive.sources', 'the sources paths are not unique and sorted by their bytes');
+    const content = objects[i + 1];
+    if (file.kappa !== labelOf(6, content) || file.length !== content.length) fail('archive.sources', `sources file ${file.path} is not the bytes the index names`);
+    return { path: file.path, bytes: content };
+  });
+}
+export function sourcesArchive(files) {
+  const kept = files.filter((file) => isSourcePath(file.path)).sort((a, b) => byBytes(a.path, b.path));
+  if (kept.length === 0) fail('archive.sources', 'no file that decides the model: an empty set is not a sources object');
+  for (let i = 1; i < kept.length; i++) if (kept[i - 1].path === kept[i].path) fail('archive.sources', `the path ${kept[i].path} is given twice`);
+  const index = { files: kept.map((file) => ({ kappa: labelOf(6, file.bytes), length: file.bytes.length, path: file.path })), schema: SOURCES_SCHEMA };
+  return writeObjects([encoder.encode(canonicalJson(index)), ...kept.map((file) => file.bytes)], 6);
+}
+function optionalRolesOf(manifest) {
+  const listed = new Set(Array.isArray(manifest?.objects) ? manifest.objects.map((row) => row?.role) : []);
+  return OPTIONAL_ROLES_V6.filter((role) => listed.has(role));
+}
+const PROVENANCE_SCHEMA = { 5: PROVENANCE_SCHEMA_V5, 6: PROVENANCE_SCHEMA_V6 };
+export const ROLES_V5 = Object.freeze(['manifest', 'source-manifest', 'provenance', 'capabilities', 'guest', 'view', 'model']);
+export const ROLE_ATTESTATIONS = 'attestations';
+export const KIND = Object.freeze({ APP_MANIFEST: 15, METADATA: 8, EXTENSION: 14, CONTENT_BLOB: 16 });
+export const LABEL_LENGTH = 71;
+export const FOOTER_LENGTH = 32;
+export const HEADER_LENGTH = 10;
+export const TABLE_ENTRY_LENGTH = 24;
+export const DIRECTORY_EXTENSION = 'https://hologram.foundation/extension/application-directory/v1';
+export const MODEL_EXTENSION = 'https://uor.foundation/extension/prismpm-model/v1';
+export const APP_MANIFEST_URI = 'https://hologram.foundation/realization/app-manifest';
+export const MANIFEST_LENGTH = 356;
+export const MANIFEST_PREFIX_LENGTH = 57;
+export const MANIFEST_SUFFIX_HEX =
+  '52000000' + '00000000020000000008000000' + '686f6c6f5f72756e' + '1a000000' + '686f6c6f6772616d3a67756573742f636f72652d7761736d4031' +
+  '030a000000' + '696e6465782e68746d6c' + '08000000' + '706f727461626c65' + '00000000';
+const decoder = new TextDecoder('utf-8', { fatal: true });
+export function asBytes(source) {
+  if (source instanceof Uint8Array) return source;
+  if (source instanceof ArrayBuffer) return new Uint8Array(source);
+  if (ArrayBuffer.isView(source)) return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+  fail('archive.input', 'expected bytes (Uint8Array or ArrayBuffer)');
+}
+function u64(view, offset) {
+  const value = view.getBigUint64(offset, true);
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) fail('archive.bounds', `field at ${offset} exceeds 2^53`);
+  return Number(value);
+}
+function isLabel(bytes) {
+  if (bytes.length !== LABEL_LENGTH) return false;
+  for (let i = 0; i < 7; i++) if (bytes[i] !== 'blake3:'.charCodeAt(i)) return false;
+  for (let i = 7; i < LABEL_LENGTH; i++) {
+    const c = bytes[i];
+    if (!((c >= 48 && c <= 57) || (c >= 97 && c <= 102))) return false;
+  }
+  return true;
+}
+export function parseArchive(source) {
+  const bytes = asBytes(source);
+  if (isUorc(bytes)) return parseArchiveV5(bytes);
+  if (bytes.length < HEADER_LENGTH + FOOTER_LENGTH) fail('archive.bounds', 'archive shorter than header and footer');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (magic !== MAGIC) fail('archive.magic', `expected magic ${MAGIC}, found ${JSON.stringify(magic)}`);
+  const version = view.getUint16(4, true);
+  if (version !== VERSION) fail('archive.version', `expected physical version ${VERSION}, found ${version}`);
+  const flags = view.getUint16(6, true);
+  if (flags !== 0) fail('archive.flags', `expected flags 0, found ${flags}`);
+  const count = view.getUint16(8, true);
+  const tableEnd = HEADER_LENGTH + count * TABLE_ENTRY_LENGTH;
+  const bodyEnd = bytes.length - FOOTER_LENGTH;
+  if (tableEnd > bodyEnd) fail('archive.bounds', `section table of ${count} entries overruns the archive`);
+  const sections = [];
+  let cursor = tableEnd;
+  for (let i = 0; i < count; i++) {
+    const at = HEADER_LENGTH + i * TABLE_ENTRY_LENGTH;
+    const kind = u64(view, at);
+    const offset = u64(view, at + 8);
+    const length = u64(view, at + 16);
+    if (offset !== cursor) fail('archive.bounds', `section ${i} starts at ${offset}, expected ${cursor}`);
+    if (offset + length > bodyEnd) fail('archive.bounds', `section ${i} overruns the archive body`);
+    sections.push({ index: i, kind, offset, length, body: bytes.subarray(offset, offset + length) });
+    cursor = offset + length;
+  }
+  if (cursor !== bodyEnd) fail('archive.bounds', `sections end at ${cursor}, body ends at ${bodyEnd}`);
+  const body = bytes.subarray(0, bodyEnd);
+  const footer = blake3HexOf(bytes.subarray(bodyEnd));
+  const fingerprint = blake3Hex(body);
+  const labelMismatches = [];
+  const text = (slice, check, what) => {
+    try {
+      return decoder.decode(slice);
+    } catch {
+      if (footer !== fingerprint) {
+        throw new DigestMismatchError(`integrity failure: the holo was altered: the footer is not the BLAKE3 of the body, and ${what} is not UTF-8`, { check: 'holo.integrity' });
+      }
+      return fail(check, `${what} is not UTF-8`);
+    }
+  };
+  let manifest = null;
+  let metadata = null;
+  const extensions = [];
+  const blobs = [];
+  try {
+  for (const section of sections) {
+    const b = section.body;
+    switch (section.kind) {
+      case KIND.APP_MANIFEST: {
+        if (b.length !== MANIFEST_LENGTH) fail('archive.manifest', `application manifest is ${b.length} bytes, expected ${MANIFEST_LENGTH}`);
+        const nul = b.indexOf(0);
+        if (nul !== MANIFEST_PREFIX_LENGTH - 5) fail('archive.manifest', 'application manifest URI has the wrong length');
+        const uri = text(b.subarray(0, nul), 'archive.manifest', 'the application manifest URI');
+        if (uri !== APP_MANIFEST_URI) fail('archive.manifest', `application manifest URI is ${uri}`);
+        const labelCount = new DataView(b.buffer, b.byteOffset + nul + 1, 4).getUint32(0, true);
+        if (labelCount !== 3) fail('archive.manifest', `application manifest declares ${labelCount} labels, expected 3`);
+        const labels = [];
+        for (let i = 0; i < 3; i++) {
+          const label = b.subarray(MANIFEST_PREFIX_LENGTH + i * LABEL_LENGTH, MANIFEST_PREFIX_LENGTH + (i + 1) * LABEL_LENGTH);
+          if (!isLabel(label)) fail('archive.manifest', `application manifest label ${i} is not a blake3 label`);
+          labels.push(decoder.decode(label));
+        }
+        const suffix = b.subarray(MANIFEST_PREFIX_LENGTH + 3 * LABEL_LENGTH);
+        if (blake3HexOf(suffix) !== MANIFEST_SUFFIX_HEX) fail('archive.manifest', 'application manifest layer suffix is not the Wire constant');
+        if (manifest) fail('archive.manifest', 'more than one application manifest');
+        manifest = { uri, labels, suffix, section: section.index };
+        break;
+      }
+      case KIND.METADATA: {
+        if (metadata) fail('archive.metadata', 'more than one metadata section');
+        metadata = { text: text(b, 'archive.metadata', `metadata section ${section.index}`), section: section.index };
+        break;
+      }
+      case KIND.EXTENSION: {
+        if (b.length < 2) fail('archive.extension', 'extension shorter than its name length');
+        const nameLength = b[0] | (b[1] << 8);
+        if (2 + nameLength > b.length) fail('archive.extension', 'extension name overruns the section');
+        const name = text(b.subarray(2, 2 + nameLength), 'archive.extension', `the name of extension section ${section.index}`);
+        const payload = b.subarray(2 + nameLength);
+        extensions.push({ name, payload, text: text(payload, 'archive.extension', `extension ${name}`), section: section.index });
+        break;
+      }
+      case KIND.CONTENT_BLOB: {
+        if (b.length < LABEL_LENGTH) fail('archive.blob', 'content blob shorter than its label');
+        const labelBytes = b.subarray(0, LABEL_LENGTH);
+        if (!isLabel(labelBytes)) fail('archive.blob', `content blob ${blobs.length} has no blake3 label`);
+        const label = decoder.decode(labelBytes);
+        const content = b.subarray(LABEL_LENGTH);
+        const actual = v4Label(content);
+        if (actual !== label) labelMismatches.push({ section: section.index, label, actual });
+        blobs.push({ label, content, section: section.index });
+      break;
+      }
+      default:
+        fail('archive.kind', `unknown section kind ${section.kind} at section ${section.index}`);
+    }
+  }
+  if (!manifest) fail('archive.manifest', 'no application manifest section');
+  } catch (error) {
+    if (footer !== fingerprint && error?.code !== DigestMismatchError.code && !(error instanceof DigestMismatchError)) {
+      throw new DigestMismatchError(`integrity failure: the holo was altered: the footer is not the BLAKE3 of the body (${error.code ?? 'parse'}: ${error.message})`, { check: 'holo.integrity', cause: error });
+    }
+    throw error;
+  }
+  return {
+    bytes,
+    body,
+    version,
+    flags,
+    sections,
+    manifest,
+    metadata,
+    extensions,
+    blobs,
+    footer,
+    fingerprint,
+    verification: {
+      footer: footer === fingerprint,
+      labels: labelMismatches.length === 0,
+      labelMismatches,
+    },
+  };
+}
+const hexOf = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+function parseArchiveV5(bytes) {
+  const { format, objects, sealed, seal, preimage } = layout(bytes);
+  const kappa = (object) => labelOf(format, object);
+  let optional = [];
+  if (format === 6 && objects.length > 0) {
+    try {
+      optional = optionalRolesOf(JSON.parse(decoder.decode(objects[0].bytes)));
+    } catch {
+      optional = [];
+    }
+  }
+  const base = ROLES_V5.length + optional.length;
+  if (objects.length !== base && objects.length !== base + 1) {
+    fail('archive.bounds', `a v${format} application holo holds ${base} objects, or ${base + 1} when signed; this one holds ${objects.length}`);
+  }
+  const roles = [...ROLES_V5, ...optional, ROLE_ATTESTATIONS];
+  const sections = objects.map((object, index) => ({ index, kind: roles[index], offset: object.offset, length: object.length, body: object.bytes }));
+  const text = (slice, what) => {
+    try {
+      return decoder.decode(slice);
+    } catch {
+      if (!sealed) throw new DigestMismatchError(`integrity failure: the holo was altered: its seal does not match, and ${what} is not UTF-8`, { check: 'holo.integrity' });
+      return fail('archive.manifest', `${what} is not UTF-8`);
+    }
+  };
+  const manifestText = text(objects[0].bytes, 'the manifest');
+  let holoManifest;
+  try {
+    holoManifest = JSON.parse(manifestText);
+  } catch (error) {
+    if (!sealed) throw new DigestMismatchError('integrity failure: the holo was altered: its seal does not match', { check: 'holo.integrity', cause: error });
+    fail('archive.manifest', `the manifest is not JSON: ${error.message}`);
+  }
+  if (holoManifest?.schema !== MANIFEST_SCHEMA[format]) fail('archive.manifest', `the manifest schema is ${JSON.stringify(holoManifest?.schema)}, expected ${MANIFEST_SCHEMA[format]}`);
+  const layer = (kind) => (Array.isArray(holoManifest.layers) ? holoManifest.layers.find((l) => l.kind === kind) : undefined);
+  const labels = [holoManifest.requires, layer('wasm')?.kappa, layer('view')?.kappa];
+  const blobs = [3, 4, 5, 6, ...optional.map((_, i) => ROLES_V5.length + i)].map((index) => ({ label: kappa(objects[index].bytes), content: objects[index].bytes, section: index }));
+  const extensions = [
+    { name: MODEL_EXTENSION, payload: objects[2].bytes, text: text(objects[2].bytes, 'the provenance object'), section: 2 },
+  ];
+  if (objects.length > base) {
+    const payload = objects[base].bytes;
+    extensions.push({ name: 'https://uor.foundation/extension/attestation-bundle/v1', payload, text: text(payload, 'the attestation object'), section: base });
+  }
+  const metadataText = text(objects[1].bytes, 'the source manifest');
+  const listed = Array.isArray(holoManifest.objects) ? holoManifest.objects : [];
+  const expected = [1, 3, 4, 5, 6, ...optional.map((_, i) => ROLES_V5.length + i)].map((index) => ({ role: roles[index], kappa: kappa(objects[index].bytes), length: objects[index].length }));
+  const labelMismatches = expected
+    .filter((row, i) => listed[i]?.role !== row.role || listed[i]?.kappa !== row.kappa || listed[i]?.length !== row.length)
+    .map((row) => ({ section: roles.indexOf(row.role), label: listed.find((l) => l.role === row.role)?.kappa ?? null, actual: row.kappa }));
+  if (listed.length !== expected.length) labelMismatches.push({ section: null, label: null, actual: null });
+  const fingerprint = hexOf(seal);
+  return {
+    format,
+    bytes,
+    body: preimage,
+    version: format,
+    flags: 0,
+    sections,
+    manifest: { uri: MANIFEST_SCHEMA[format], labels, section: 0 },
+    holoManifest,
+    metadata: { text: metadataText, section: 1 },
+    extensions,
+    blobs,
+    footer: fingerprint,
+    fingerprint: sealed ? fingerprint : null,
+    kappa: kappa(bytes),
+    optional,
+    optionalProblem: optionalProblemOf(optional, objects, metadataText),
+    verification: {
+      footer: sealed,
+      seal: sealed,
+      labels: labelMismatches.length === 0,
+      labelMismatches,
+    },
+  };
+}
+function optionalProblemOf(optional, objects, metadataText) {
+  const at = (role) => (optional.includes(role) ? objects[ROLES_V5.length + optional.indexOf(role)].bytes : null);
+  const snapshot = at('snapshot');
+  if (snapshot) {
+    let row;
+    try {
+      row = JSON.parse(metadataText)?.files?.find((file) => file.kind === SNAPSHOT_SOURCE_KIND);
+    } catch {
+      row = undefined;
+    }
+    if (!row) return `the holo carries a snapshot, and its source manifest names no ${SNAPSHOT_SOURCE_KIND}`;
+    if (row.sha256 !== sha256HexSync(snapshot)) return `the snapshot object's sha256 is not the source manifest's ${SNAPSHOT_SOURCE_KIND}`;
+  }
+  const sources = at('sources');
+  if (sources) {
+    try {
+      readSources(sources);
+    } catch (error) {
+      return error.message;
+    }
+  }
+  return null;
+}
+function blake3HexOf(bytes) {
+  let s = '';
+  for (const b of bytes) s += b.toString(16).padStart(2, '0');
+  return s;
+}
+export const holoDigest = (parsed) => (parsed.format >= 5 ? parsed.kappa : `blake3:${parsed.fingerprint}`);
+export function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+export function resolveArchive(parsed) {
+  if (parsed.format >= 5) return resolveArchiveV5(parsed);
+  const extension = (name) => parsed.extensions.find((e) => e.name === name);
+  const directoryExtension = extension(DIRECTORY_EXTENSION);
+  const modelExtension = extension(MODEL_EXTENSION);
+  if (!directoryExtension) fail('archive.directory', `missing extension ${DIRECTORY_EXTENSION}`);
+  if (!modelExtension) fail('archive.provenance', `missing extension ${MODEL_EXTENSION}`);
+  const directory = JSON.parse(directoryExtension.text);
+  const provenance = JSON.parse(modelExtension.text);
+  const byLabel = new Map(parsed.blobs.map((b) => [b.label, b]));
+  const blob = (label, what) => {
+    const found = byLabel.get(label);
+    if (!found) fail('archive.directory', `${what} ${label} is not a content blob of this archive`);
+    return found;
+  };
+  const layers = Array.isArray(directory.layers) ? directory.layers : [];
+  const wasmLayer = layers.find((l) => l.kind === 'wasm');
+  const viewLayer = layers.find((l) => l.kind === 'view');
+  if (!wasmLayer) fail('archive.directory', 'application directory has no wasm layer');
+  if (!viewLayer) fail('archive.directory', 'application directory has no view layer');
+  if (wasmLayer.entry !== 'holo_run') fail('archive.directory', `wasm layer entry is ${wasmLayer.entry}, expected holo_run`);
+  if (typeof provenance.model_content_kappa !== 'string') fail('archive.provenance', 'model extension names no model_content_kappa');
+  const guest = blob(wasmLayer.content_kappa, 'wasm layer');
+  const view = blob(viewLayer.content_kappa, 'view layer');
+  const model = blob(provenance.model_content_kappa, 'model document');
+  const capabilities = blob(directory.requires_kappa, 'capability set');
+  const consistent =
+    provenance.guest_content_kappa === wasmLayer.content_kappa &&
+    parsed.manifest.labels.includes(wasmLayer.content_kappa) &&
+    parsed.manifest.labels.includes(viewLayer.content_kappa) &&
+    parsed.manifest.labels.includes(directory.requires_kappa) &&
+    parsed.manifest.uri === APP_MANIFEST_URI;
+  let modelDocument;
+  try {
+    modelDocument = JSON.parse(decoder.decode(model.content));
+  } catch (error) {
+    fail('archive.model', `model document is not JSON: ${error.message}`);
+  }
+  return {
+    directory,
+    provenance,
+    modelDocument,
+    guest,
+    view,
+    model,
+    capabilities,
+    identities: {
+      archiveFingerprint: parsed.fingerprint,
+      footer: parsed.footer,
+      guestKappa: guest.label,
+      viewKappa: view.label,
+      modelKappa: model.label,
+      capabilitiesKappa: capabilities.label,
+      applicationKappa: provenance.application_kappa ?? null,
+      verified: parsed.verification.footer && parsed.verification.labels && consistent,
+      consistent,
+    },
+  };
+}
+function resolveArchiveV5(parsed) {
+  const manifest = parsed.holoManifest;
+  const provenance = JSON.parse(parsed.extensions.find((e) => e.name === MODEL_EXTENSION).text);
+  const [capabilities, guest, view, model] = parsed.blobs;
+  const wasmLayer = manifest.layers?.find((l) => l.kind === 'wasm');
+  const viewLayer = manifest.layers?.find((l) => l.kind === 'view');
+  const entry = ['hologram:guest/core-wasm@2', 'hologram:guest/core-wasm@3'].includes(wasmLayer?.contract) ? 'holo_step' : 'holo_run';
+  if (!wasmLayer || wasmLayer.entry !== entry) fail('archive.directory', `the manifest has no wasm layer entered at ${entry}`);
+  if (!viewLayer) fail('archive.directory', 'the manifest has no view layer');
+  const applicationKappa = labelOf(parsed.format, parsed.sections[0].body);
+  const consistent =
+    canonicalJson(manifest) === decoder.decode(parsed.sections[0].body) &&
+    manifest.requires === capabilities.label &&
+    wasmLayer.kappa === guest.label &&
+    viewLayer.kappa === view.label &&
+    (provenance.schema === PROVENANCE_SCHEMA[parsed.format] || (parsed.format === 6 && provenance.schema === EVALUATOR_PROVENANCE_SCHEMA)) &&
+    provenance.guest_content_kappa === guest.label &&
+    provenance.model_content_kappa === model.label &&
+    provenance.view_binding?.view_content_kappa === view.label &&
+    provenance.application_kappa === applicationKappa &&
+    canonicalJson(provenance) === parsed.extensions.find((e) => e.name === MODEL_EXTENSION).text &&
+    !parsed.optionalProblem;
+  let modelDocument;
+  try {
+    modelDocument = JSON.parse(decoder.decode(model.content));
+  } catch (error) {
+    fail('archive.model', `model document is not JSON: ${error.message}`);
+  }
+  return {
+    directory: { schema_version: parsed.format, primary_layer: 0, requires_kappa: manifest.requires, layers: manifest.layers.map((l) => ({ ...l, content_kappa: l.kappa })) },
+    manifest,
+    provenance,
+    modelDocument,
+    guest,
+    view,
+    model,
+    capabilities,
+    identities: {
+      archiveFingerprint: parsed.fingerprint,
+      footer: parsed.footer,
+      archiveKappa: parsed.kappa,
+      basis: manifest.basis ?? null,
+      guestKappa: guest.label,
+      viewKappa: view.label,
+      modelKappa: model.label,
+      capabilitiesKappa: capabilities.label,
+      applicationKappa,
+      verified: parsed.verification.seal && parsed.verification.labels && consistent,
+      consistent,
+    },
+  };
+}
+const encoder = new TextEncoder();
+const SHA256_KAPPA = /^sha256:[0-9a-f]{64}$/;
+function relabel(value, labels) {
+  let unmapped = null;
+  const walk = (v) => {
+    if (typeof v === 'string') {
+      if (labels.has(v)) return labels.get(v);
+      if (SHA256_KAPPA.test(v)) unmapped ??= v;
+      return v;
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  return { value: walk(value), unmapped };
+}
+export function upgradeToV6(source) {
+  const parsed = source && typeof source === 'object' && Array.isArray(source.sections) ? source : parseArchive(asBytes(source));
+  if (parsed.format === 6) return parsed.bytes.slice();
+  if (parsed.format !== 5) fail('archive.version', `only a holo v5 is upgraded to v6; this is a holo v${parsed.format}`);
+  if (parsed.sections.length !== ROLES_V5.length) fail('attestation.format', 'a signed holo v5 is not upgraded: its statements name v5 subjects; strip them, upgrade, and sign the holo v6');
+  const resolved = resolveArchive(parsed);
+  if (!resolved.identities.verified) fail('archive.manifest', 'only a holo v5 that verifies is upgraded to v6');
+  const objects = parsed.sections.map((section) => section.body);
+  const labels = new Map([1, 3, 4, 5, 6].map((index) => [labelOf(5, objects[index]), labelOf(6, objects[index])]));
+  const { basis, ...rest } = resolved.manifest;
+  const manifest = relabel({ ...rest, schema: MANIFEST_SCHEMA_V6 }, labels);
+  if (basis !== undefined) manifest.value.basis = basis;
+  if (manifest.unmapped) fail('archive.manifest', `the manifest names ${manifest.unmapped}, which is not an object of this holo, so it has no blake3 label here`);
+  const manifestBytes = encoder.encode(canonicalJson(manifest.value));
+  labels.set(resolved.identities.applicationKappa, labelOf(6, manifestBytes));
+  const provenance = relabel({ ...resolved.provenance, schema: PROVENANCE_SCHEMA_V6 }, labels);
+  if (provenance.unmapped) fail('archive.manifest', `the provenance names ${provenance.unmapped}, which is not an object of this holo, so it has no blake3 label here`);
+  objects[0] = manifestBytes;
+  objects[2] = encoder.encode(canonicalJson(provenance.value));
+  return writeObjects(objects, 6);
+}
+export function withModelFiles(source, { snapshot, sources } = {}) {
+  const parsed = source && typeof source === 'object' && Array.isArray(source.sections) ? source : parseArchive(asBytes(source));
+  if (parsed.format !== 6) fail('archive.version', 'only a holo v6 carries a snapshot or sources');
+  if (parsed.sections.length !== ROLES_V5.length) fail('attestation.format', 'a signed holo, or one that already carries a snapshot or sources, is not changed: build it again');
+  const resolved = resolveArchive(parsed);
+  if (!resolved.identities.verified) fail('archive.manifest', 'only a holo v6 that verifies is given a snapshot or sources');
+  const objects = parsed.sections.map((section) => section.body);
+  const extra = [];
+  const source_ = JSON.parse(decoder.decode(objects[1]));
+  if (snapshot) {
+    const row = { kind: SNAPSHOT_SOURCE_KIND, sha256: sha256HexSync(snapshot) };
+    source_.files = [...(source_.files ?? []).filter((file) => file.kind !== SNAPSHOT_SOURCE_KIND), row];
+    extra.push(['snapshot', snapshot]);
+  }
+  if (sources) extra.push(['sources', sourcesArchive(sources)]);
+  if (extra.length === 0) return parsed.bytes.slice();
+  objects[1] = encoder.encode(canonicalJson(source_));
+  const row = (role, bytes) => ({ kappa: labelOf(6, bytes), length: bytes.length, role });
+  const manifest = {
+    ...resolved.manifest,
+    objects: [row('source-manifest', objects[1]), ...[3, 4, 5, 6].map((i) => row(ROLES_V5[i], objects[i])), ...extra.map(([role, bytes]) => row(role, bytes))],
+  };
+  objects[0] = encoder.encode(canonicalJson(manifest));
+  objects[2] = encoder.encode(canonicalJson({ ...resolved.provenance, application_kappa: labelOf(6, objects[0]) }));
+  return writeObjects([...objects, ...extra.map(([, bytes]) => bytes)], 6);
+}

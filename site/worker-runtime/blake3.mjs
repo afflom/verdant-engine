@@ -1,1 +1,193 @@
-const t=new Uint32Array([1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225]),s=[2,6,3,10,7,0,4,13,1,11,12,5,9,14,15,8],n=(()=>{const t=[[...Array(16).keys()]];for(let n=1;n<7;n++)t.push(s.map(s=>t[n-1][s]));return Uint8Array.from(t.flat())})(),r=64,i=4294967296;function e(s,r,i,e,h,o,c,a,l,k){let u=0|s[r+0],f=0|s[r+1],b=0|s[r+2],p=0|s[r+3],y=0|s[r+4],A=0|s[r+5],U=0|s[r+6],d=0|s[r+7],w=0|t[0],x=0|t[1],L=0|t[2],m=0|t[3],v=0|e,g=0|h,H=0|o,B=0|c;for(let t=0;t<112;t+=16)u=u+y+i[n[t+0]]|0,v^=u,v=v>>>16|v<<16,w=w+v|0,y^=w,y=y>>>12|y<<20,u=u+y+i[n[t+1]]|0,v^=u,v=v>>>8|v<<24,w=w+v|0,y^=w,y=y>>>7|y<<25,f=f+A+i[n[t+2]]|0,g^=f,g=g>>>16|g<<16,x=x+g|0,A^=x,A=A>>>12|A<<20,f=f+A+i[n[t+3]]|0,g^=f,g=g>>>8|g<<24,x=x+g|0,A^=x,A=A>>>7|A<<25,b=b+U+i[n[t+4]]|0,H^=b,H=H>>>16|H<<16,L=L+H|0,U^=L,U=U>>>12|U<<20,b=b+U+i[n[t+5]]|0,H^=b,H=H>>>8|H<<24,L=L+H|0,U^=L,U=U>>>7|U<<25,p=p+d+i[n[t+6]]|0,B^=p,B=B>>>16|B<<16,m=m+B|0,d^=m,d=d>>>12|d<<20,p=p+d+i[n[t+7]]|0,B^=p,B=B>>>8|B<<24,m=m+B|0,d^=m,d=d>>>7|d<<25,u=u+A+i[n[t+8]]|0,B^=u,B=B>>>16|B<<16,L=L+B|0,A^=L,A=A>>>12|A<<20,u=u+A+i[n[t+9]]|0,B^=u,B=B>>>8|B<<24,L=L+B|0,A^=L,A=A>>>7|A<<25,f=f+U+i[n[t+10]]|0,v^=f,v=v>>>16|v<<16,m=m+v|0,U^=m,U=U>>>12|U<<20,f=f+U+i[n[t+11]]|0,v^=f,v=v>>>8|v<<24,m=m+v|0,U^=m,U=U>>>7|U<<25,b=b+d+i[n[t+12]]|0,g^=b,g=g>>>16|g<<16,w=w+g|0,d^=w,d=d>>>12|d<<20,b=b+d+i[n[t+13]]|0,g^=b,g=g>>>8|g<<24,w=w+g|0,d^=w,d=d>>>7|d<<25,p=p+y+i[n[t+14]]|0,H^=p,H=H>>>16|H<<16,x=x+H|0,y^=x,y=y>>>12|y<<20,p=p+y+i[n[t+15]]|0,H^=p,H=H>>>8|H<<24,x=x+H|0,y^=x,y=y>>>7|y<<25;k&&(a[l+8]=w^s[r+0],a[l+9]=x^s[r+1],a[l+10]=L^s[r+2],a[l+11]=m^s[r+3],a[l+12]=v^s[r+4],a[l+13]=g^s[r+5],a[l+14]=H^s[r+6],a[l+15]=B^s[r+7]),a[l+0]=u^w,a[l+1]=f^x,a[l+2]=b^L,a[l+3]=p^m,a[l+4]=y^v,a[l+5]=A^g,a[l+6]=U^H,a[l+7]=d^B}function h(t,s,n){for(let r=0,i=n;r<16;r++,i+=4)t[r]=s[i]|s[i+1]<<8|s[i+2]<<16|s[i+3]<<24}export class Blake3{constructor(){this.cv=Uint32Array.from(t),this.blocks=0,this.chunks=0,this.block=new Uint8Array(r),this.blockLen=0,this.stack=new Uint32Array(432),this.depth=0,this.m=new Uint32Array(16),this.pair=new Uint32Array(16),this.top=new Uint32Array(8)}full(s,n){const o=this.m;h(o,s,n);const c=this.chunks>>>0,a=this.chunks/i>>>0,l=0===this.blocks?1:0;if(this.blocks<15)return e(this.cv,0,o,c,a,r,l,this.cv,0,!1),void this.blocks++;const k=this.top;e(this.cv,0,o,c,a,r,2|l,k,0,!1);const u=this.pair;for(let s=this.chunks+1;s%2==0;s/=2)this.depth--,u.set(this.stack.subarray(8*this.depth,8*this.depth+8),0),u.set(k,8),e(t,0,u,0,0,r,4,k,0,!1);this.stack.set(k,8*this.depth),this.depth++,this.cv.set(t),this.blocks=0,this.chunks++}update(t){const s=t instanceof Uint8Array?t:new Uint8Array(t),n=s.length;let i=0;for(;i<n;){if(this.blockLen===r&&(this.full(this.block,0),this.blockLen=0),0===this.blockLen)for(;n-i>r;i+=r)this.full(s,i);const t=Math.min(r-this.blockLen,n-i);this.block.set(s.subarray(i,i+t),this.blockLen),this.blockLen+=t,i+=t}return this}digest(s=32){const n=new Uint8Array(r);n.set(this.block.subarray(0,this.blockLen));const o=new Uint32Array(16);h(o,n,0);let c=Uint32Array.from(this.cv),a=this.chunks>>>0,l=this.chunks/i>>>0,k=this.blockLen,u=2|(0===this.blocks?1:0);for(let s=this.depth-1;s>=0;s--){const n=new Uint32Array(8);e(c,0,o,a,l,k,u,n,0,!1),o.set(this.stack.subarray(8*s,8*s+8),0),o.set(n,8),c=t,a=0,l=0,k=r,u=4}const f=new Uint8Array(s),b=new Uint32Array(16);for(let t=0,n=0;t<s;n++){e(c,0,o,n>>>0,n/i>>>0,k,8|u,b,0,!0);for(let n=0;n<16&&t<s;n++){const r=b[n];for(let n=0;n<4&&t<s;n++)f[t++]=r>>>8*n&255}}return f}}export function blake3(t,s=32){return(new Blake3).update(t).digest(s)}const o=Array.from({length:256},(t,s)=>s.toString(16).padStart(2,"0"));export function toHex(t){let s="";for(const n of t)s+=o[n];return s}export function blake3Hex(t){return toHex(blake3(t))}export function kappa(t){return`blake3:${blake3Hex(t)}`}
+const IV = new Uint32Array([
+  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+]);
+const MSG_PERMUTATION = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
+const SCHEDULE = (() => {
+  const rows = [[...Array(16).keys()]];
+  for (let round = 1; round < 7; round++) rows.push(MSG_PERMUTATION.map((from) => rows[round - 1][from]));
+  return Uint8Array.from(rows.flat());
+})();
+const BLOCK_LEN = 64;
+const BLOCKS_IN_CHUNK = 16;
+const CHUNK_START = 1;
+const CHUNK_END = 2;
+const PARENT = 4;
+const ROOT = 8;
+const TWO_32 = 4294967296;
+function compress(cv, cvAt, m, counterLow, counterHigh, blockLen, flags, out, outAt, wide) {
+  let s0 = cv[cvAt + 0] | 0;
+  let s1 = cv[cvAt + 1] | 0;
+  let s2 = cv[cvAt + 2] | 0;
+  let s3 = cv[cvAt + 3] | 0;
+  let s4 = cv[cvAt + 4] | 0;
+  let s5 = cv[cvAt + 5] | 0;
+  let s6 = cv[cvAt + 6] | 0;
+  let s7 = cv[cvAt + 7] | 0;
+  let s8 = IV[0] | 0;
+  let s9 = IV[1] | 0;
+  let s10 = IV[2] | 0;
+  let s11 = IV[3] | 0;
+  let s12 = counterLow | 0;
+  let s13 = counterHigh | 0;
+  let s14 = blockLen | 0;
+  let s15 = flags | 0;
+  for (let at = 0; at < 112; at += 16) {
+    s0 = (s0 + s4 + m[SCHEDULE[at + 0]]) | 0; s12 ^= s0; s12 = (s12 >>> 16) | (s12 << 16);
+    s8 = (s8 + s12) | 0; s4 ^= s8; s4 = (s4 >>> 12) | (s4 << 20);
+    s0 = (s0 + s4 + m[SCHEDULE[at + 1]]) | 0; s12 ^= s0; s12 = (s12 >>> 8) | (s12 << 24);
+    s8 = (s8 + s12) | 0; s4 ^= s8; s4 = (s4 >>> 7) | (s4 << 25);
+    s1 = (s1 + s5 + m[SCHEDULE[at + 2]]) | 0; s13 ^= s1; s13 = (s13 >>> 16) | (s13 << 16);
+    s9 = (s9 + s13) | 0; s5 ^= s9; s5 = (s5 >>> 12) | (s5 << 20);
+    s1 = (s1 + s5 + m[SCHEDULE[at + 3]]) | 0; s13 ^= s1; s13 = (s13 >>> 8) | (s13 << 24);
+    s9 = (s9 + s13) | 0; s5 ^= s9; s5 = (s5 >>> 7) | (s5 << 25);
+    s2 = (s2 + s6 + m[SCHEDULE[at + 4]]) | 0; s14 ^= s2; s14 = (s14 >>> 16) | (s14 << 16);
+    s10 = (s10 + s14) | 0; s6 ^= s10; s6 = (s6 >>> 12) | (s6 << 20);
+    s2 = (s2 + s6 + m[SCHEDULE[at + 5]]) | 0; s14 ^= s2; s14 = (s14 >>> 8) | (s14 << 24);
+    s10 = (s10 + s14) | 0; s6 ^= s10; s6 = (s6 >>> 7) | (s6 << 25);
+    s3 = (s3 + s7 + m[SCHEDULE[at + 6]]) | 0; s15 ^= s3; s15 = (s15 >>> 16) | (s15 << 16);
+    s11 = (s11 + s15) | 0; s7 ^= s11; s7 = (s7 >>> 12) | (s7 << 20);
+    s3 = (s3 + s7 + m[SCHEDULE[at + 7]]) | 0; s15 ^= s3; s15 = (s15 >>> 8) | (s15 << 24);
+    s11 = (s11 + s15) | 0; s7 ^= s11; s7 = (s7 >>> 7) | (s7 << 25);
+    s0 = (s0 + s5 + m[SCHEDULE[at + 8]]) | 0; s15 ^= s0; s15 = (s15 >>> 16) | (s15 << 16);
+    s10 = (s10 + s15) | 0; s5 ^= s10; s5 = (s5 >>> 12) | (s5 << 20);
+    s0 = (s0 + s5 + m[SCHEDULE[at + 9]]) | 0; s15 ^= s0; s15 = (s15 >>> 8) | (s15 << 24);
+    s10 = (s10 + s15) | 0; s5 ^= s10; s5 = (s5 >>> 7) | (s5 << 25);
+    s1 = (s1 + s6 + m[SCHEDULE[at + 10]]) | 0; s12 ^= s1; s12 = (s12 >>> 16) | (s12 << 16);
+    s11 = (s11 + s12) | 0; s6 ^= s11; s6 = (s6 >>> 12) | (s6 << 20);
+    s1 = (s1 + s6 + m[SCHEDULE[at + 11]]) | 0; s12 ^= s1; s12 = (s12 >>> 8) | (s12 << 24);
+    s11 = (s11 + s12) | 0; s6 ^= s11; s6 = (s6 >>> 7) | (s6 << 25);
+    s2 = (s2 + s7 + m[SCHEDULE[at + 12]]) | 0; s13 ^= s2; s13 = (s13 >>> 16) | (s13 << 16);
+    s8 = (s8 + s13) | 0; s7 ^= s8; s7 = (s7 >>> 12) | (s7 << 20);
+    s2 = (s2 + s7 + m[SCHEDULE[at + 13]]) | 0; s13 ^= s2; s13 = (s13 >>> 8) | (s13 << 24);
+    s8 = (s8 + s13) | 0; s7 ^= s8; s7 = (s7 >>> 7) | (s7 << 25);
+    s3 = (s3 + s4 + m[SCHEDULE[at + 14]]) | 0; s14 ^= s3; s14 = (s14 >>> 16) | (s14 << 16);
+    s9 = (s9 + s14) | 0; s4 ^= s9; s4 = (s4 >>> 12) | (s4 << 20);
+    s3 = (s3 + s4 + m[SCHEDULE[at + 15]]) | 0; s14 ^= s3; s14 = (s14 >>> 8) | (s14 << 24);
+    s9 = (s9 + s14) | 0; s4 ^= s9; s4 = (s4 >>> 7) | (s4 << 25);
+  }
+  if (wide) {
+    out[outAt + 8] = s8 ^ cv[cvAt + 0];
+    out[outAt + 9] = s9 ^ cv[cvAt + 1];
+    out[outAt + 10] = s10 ^ cv[cvAt + 2];
+    out[outAt + 11] = s11 ^ cv[cvAt + 3];
+    out[outAt + 12] = s12 ^ cv[cvAt + 4];
+    out[outAt + 13] = s13 ^ cv[cvAt + 5];
+    out[outAt + 14] = s14 ^ cv[cvAt + 6];
+    out[outAt + 15] = s15 ^ cv[cvAt + 7];
+  }
+  out[outAt + 0] = s0 ^ s8;
+  out[outAt + 1] = s1 ^ s9;
+  out[outAt + 2] = s2 ^ s10;
+  out[outAt + 3] = s3 ^ s11;
+  out[outAt + 4] = s4 ^ s12;
+  out[outAt + 5] = s5 ^ s13;
+  out[outAt + 6] = s6 ^ s14;
+  out[outAt + 7] = s7 ^ s15;
+}
+function loadBlock(m, bytes, at) {
+  for (let i = 0, o = at; i < 16; i++, o += 4) m[i] = bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24);
+}
+export class Blake3 {
+  constructor() {
+    this.cv = Uint32Array.from(IV);
+    this.blocks = 0;
+    this.chunks = 0;
+    this.block = new Uint8Array(BLOCK_LEN);
+    this.blockLen = 0;
+    this.stack = new Uint32Array(8 * 54);
+    this.depth = 0;
+    this.m = new Uint32Array(16);
+    this.pair = new Uint32Array(16);
+    this.top = new Uint32Array(8);
+  }
+  full(bytes, at) {
+    const m = this.m;
+    loadBlock(m, bytes, at);
+    const low = this.chunks >>> 0;
+    const high = (this.chunks / TWO_32) >>> 0;
+    const start = this.blocks === 0 ? CHUNK_START : 0;
+    if (this.blocks < BLOCKS_IN_CHUNK - 1) {
+      compress(this.cv, 0, m, low, high, BLOCK_LEN, start, this.cv, 0, false);
+      this.blocks++;
+      return;
+    }
+    const top = this.top;
+    compress(this.cv, 0, m, low, high, BLOCK_LEN, start | CHUNK_END, top, 0, false);
+    const pair = this.pair;
+    for (let total = this.chunks + 1; total % 2 === 0; total /= 2) {
+      this.depth--;
+      pair.set(this.stack.subarray(this.depth * 8, this.depth * 8 + 8), 0);
+      pair.set(top, 8);
+      compress(IV, 0, pair, 0, 0, BLOCK_LEN, PARENT, top, 0, false);
+    }
+    this.stack.set(top, this.depth * 8);
+    this.depth++;
+    this.cv.set(IV);
+    this.blocks = 0;
+    this.chunks++;
+  }
+  update(input) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const end = bytes.length;
+    let at = 0;
+    while (at < end) {
+      if (this.blockLen === BLOCK_LEN) {
+        this.full(this.block, 0);
+        this.blockLen = 0;
+      }
+      if (this.blockLen === 0) for (; end - at > BLOCK_LEN; at += BLOCK_LEN) this.full(bytes, at);
+      const take = Math.min(BLOCK_LEN - this.blockLen, end - at);
+      this.block.set(bytes.subarray(at, at + take), this.blockLen);
+      this.blockLen += take;
+      at += take;
+    }
+    return this;
+  }
+  digest(length = 32) {
+    const last = new Uint8Array(BLOCK_LEN);
+    last.set(this.block.subarray(0, this.blockLen));
+    const m = new Uint32Array(16);
+    loadBlock(m, last, 0);
+    let cv = Uint32Array.from(this.cv);
+    let low = this.chunks >>> 0;
+    let high = (this.chunks / TWO_32) >>> 0;
+    let blockLen = this.blockLen;
+    let flags = (this.blocks === 0 ? CHUNK_START : 0) | CHUNK_END;
+    for (let d = this.depth - 1; d >= 0; d--) {
+      const right = new Uint32Array(8);
+      compress(cv, 0, m, low, high, blockLen, flags, right, 0, false);
+      m.set(this.stack.subarray(d * 8, d * 8 + 8), 0);
+      m.set(right, 8);
+      cv = IV;
+      low = 0;
+      high = 0;
+      blockLen = BLOCK_LEN;
+      flags = PARENT;
+    }
+    const out = new Uint8Array(length);
+    const words = new Uint32Array(16);
+    for (let written = 0, block = 0; written < length; block++) {
+      compress(cv, 0, m, block >>> 0, (block / TWO_32) >>> 0, blockLen, flags | ROOT, words, 0, true);
+      for (let i = 0; i < 16 && written < length; i++) {
+        const w = words[i];
+        for (let b = 0; b < 4 && written < length; b++) out[written++] = (w >>> (8 * b)) & 0xff;
+      }
+    }
+    return out;
+  }
+}
+export function blake3(bytes, length = 32) {
+  return new Blake3().update(bytes).digest(length);
+}
+const HEX = Array.from({ length: 256 }, (_, b) => b.toString(16).padStart(2, '0'));
+export function toHex(bytes) {
+  let s = '';
+  for (const b of bytes) s += HEX[b];
+  return s;
+}
+export function blake3Hex(bytes) {
+  return toHex(blake3(bytes));
+}
+export function kappa(bytes) {
+  return `blake3:${blake3Hex(bytes)}`;
+}

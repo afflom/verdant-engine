@@ -351,6 +351,11 @@ impl CatalogBundleRegistry {
             "catalogs/git/git-diff.json",
             crate::standards::EMBEDDED_GIT_DIFF_JSON.as_bytes(),
         );
+        #[cfg(feature = "capsule-gzip")]
+        raw_files.insert(
+            "catalogs/deflate/deflate-format.json",
+            crate::standards::EMBEDDED_DEFLATE_FORMAT_JSON.as_bytes(),
+        );
         Self::from_locked_bytes(EMBEDDED_AUTHORITIES_TOML, &raw_files)
     }
 
@@ -403,6 +408,14 @@ impl CatalogBundleRegistry {
         for lock in &file_locks {
             #[cfg(target_arch = "wasm32")]
             if lock.path.starts_with("catalogs/governance/")
+                && !files_by_rel_path.contains_key(lock.path.as_str())
+            {
+                continue;
+            }
+            // The capsule encoder's catalog travels only with the encoder (`VE-91`), so a build
+            // without `capsule-gzip`, such as the kernel's own Wasm, carries neither.
+            #[cfg(not(feature = "capsule-gzip"))]
+            if lock.path.starts_with("catalogs/deflate/")
                 && !files_by_rel_path.contains_key(lock.path.as_str())
             {
                 continue;

@@ -1,1 +1,73 @@
-import{fail as e}from"./errors.mjs";import{NO_CAPABILITIES as t}from"./capabilities.mjs";import{CHECKPOINT_CONTRACT as o,CHECKPOINT_EXPORTS as n,SESSION_CONTRACT as r,SESSION_EXPORTS as s}from"./session.mjs";export const CORE_CONTRACT="hologram:guest/core-wasm@1";const c=Object.freeze({[CORE_CONTRACT]:["memory","holo_alloc","holo_run"],[r]:[...s],[o]:[...n]});export async function compileGuest(o,n=t,r=CORE_CONTRACT){let s;try{s=await WebAssembly.compile(o)}catch(t){e("core.compile",`guest does not compile: ${t.message}`)}for(const e of WebAssembly.Module.imports(s))n.linkImport(e);const u=WebAssembly.Module.exports(s).map(e=>e.name).sort(),i=[...c[r]??c[CORE_CONTRACT]].sort();return(u.length!==i.length||u.some((e,t)=>e!==i[t]))&&e("core.exports",`guest exports ${JSON.stringify(u)}, expected ${JSON.stringify(i)}`),s}export function checkRequest(t,o={}){t instanceof Uint8Array||e("core.request","request must be a Uint8Array"),void 0!==o.guestAllocation&&t.length>o.guestAllocation&&e("core.allocation",`request of ${t.length} bytes exceeds the guest allocation maximum ${o.guestAllocation}`)}export function instantiateGuest(e,t={}){return new WebAssembly.Instance(e,t)}export function runInstance(t,o){const{exports:n}=t,r=n.holo_alloc(o.length)>>>0;new Uint8Array(n.memory.buffer,r,o.length).set(o);const s=BigInt.asUintN(64,n.holo_run(r,o.length)),c=Number(s>>32n),u=Number(0xffffffffn&s);return c+u>n.memory.buffer.byteLength&&e("core.response",`guest response ${c}+${u} lies outside its memory`),new Uint8Array(n.memory.buffer.slice(c,c+u))}export function runGuest(e,t,o={}){return checkRequest(t,o),runInstance(instantiateGuest(e),t)}function u(e,t){if(e.length!==t.length)return!1;for(let o=0;o<e.length;o++)if(e[o]!==t[o])return!1;return!0}export async function runAcceptance(e,t){const o=[];let n=0;for(const r of e){let e;try{e=await t(r.request)}catch(e){o.push({index:n,request:r.request,expected:r.response,error:e}),n++;continue}u(e,r.response)||o.push({index:n,request:r.request,expected:r.response,actual:e}),n++}return{total:e.length,passed:e.length-o.length,failed:o}}
+import { fail } from './errors.mjs';
+import { NO_CAPABILITIES } from './capabilities.mjs';
+import { CHECKPOINT_CONTRACT, CHECKPOINT_EXPORTS, SESSION_CONTRACT, SESSION_EXPORTS } from './session.mjs';
+export const CORE_CONTRACT = 'hologram:guest/core-wasm@1';
+const REQUIRED_EXPORTS = Object.freeze({
+  [CORE_CONTRACT]: ['memory', 'holo_alloc', 'holo_run'],
+  [SESSION_CONTRACT]: [...SESSION_EXPORTS],
+  [CHECKPOINT_CONTRACT]: [...CHECKPOINT_EXPORTS],
+});
+export async function compileGuest(wasmBytes, grant = NO_CAPABILITIES, contract = CORE_CONTRACT) {
+  let module;
+  try {
+    module = await WebAssembly.compile(wasmBytes);
+  } catch (error) {
+    fail('core.compile', `guest does not compile: ${error.message}`);
+  }
+  for (const entry of WebAssembly.Module.imports(module)) grant.linkImport(entry);
+  const exportNames = WebAssembly.Module.exports(module).map((e) => e.name).sort();
+  const expected = [...(REQUIRED_EXPORTS[contract] ?? REQUIRED_EXPORTS[CORE_CONTRACT])].sort();
+  if (exportNames.length !== expected.length || exportNames.some((n, i) => n !== expected[i])) {
+    fail('core.exports', `guest exports ${JSON.stringify(exportNames)}, expected ${JSON.stringify(expected)}`);
+  }
+  return module;
+}
+export function checkRequest(request, limits = {}) {
+  if (!(request instanceof Uint8Array)) fail('core.request', 'request must be a Uint8Array');
+  if (limits.guestAllocation !== undefined && request.length > limits.guestAllocation) {
+    fail('core.allocation', `request of ${request.length} bytes exceeds the guest allocation maximum ${limits.guestAllocation}`);
+  }
+}
+export function instantiateGuest(module, imports = {}) {
+  return new WebAssembly.Instance(module, imports);
+}
+export function runInstance(instance, request) {
+  const { exports } = instance;
+  const at = exports.holo_alloc(request.length) >>> 0;
+  new Uint8Array(exports.memory.buffer, at, request.length).set(request);
+  const packed = BigInt.asUintN(64, exports.holo_run(at, request.length));
+  const offset = Number(packed >> 32n);
+  const length = Number(packed & 0xffffffffn);
+  if (offset + length > exports.memory.buffer.byteLength) {
+    fail('core.response', `guest response ${offset}+${length} lies outside its memory`);
+  }
+  return new Uint8Array(exports.memory.buffer.slice(offset, offset + length));
+}
+export function runGuest(module, request, limits = {}) {
+  checkRequest(request, limits);
+  return runInstance(instantiateGuest(module), request);
+}
+function equalBytes(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+export async function runAcceptance(vectors, dispatch) {
+  const failed = [];
+  let index = 0;
+  for (const vector of vectors) {
+    let actual;
+    try {
+      actual = await dispatch(vector.request);
+    } catch (error) {
+      failed.push({ index, request: vector.request, expected: vector.response, error });
+      index++;
+      continue;
+    }
+    if (!equalBytes(actual, vector.response)) {
+      failed.push({ index, request: vector.request, expected: vector.response, actual });
+    }
+    index++;
+  }
+  return { total: vectors.length, passed: vectors.length - failed.length, failed };
+}

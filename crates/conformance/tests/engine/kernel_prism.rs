@@ -33,7 +33,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     );
 
     let verified = ch.verify_release_dir(&rel).expect("verify release");
-    assert!(verified.contains("services=5"), "{verified}");
+    assert!(verified.contains("services=6"), "{verified}");
 
     let o = Command::new("node")
         .current_dir(&root)
@@ -43,7 +43,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
         .expect("run check-service-prisms.mjs");
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert!(
-        o.status.success() && stdout.contains("services=catalogs,demo,docs,forge,studio"),
+        o.status.success() && stdout.contains("services=catalogs,demo,docs,forge,starter,studio"),
         "frame could not rebuild the service Prisms: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
     );
@@ -58,6 +58,63 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
         ch.verify_release_dir(&rel).is_err(),
         "corrupted service shard accepted"
     );
+
+    let _ = std::fs::remove_dir_all(&rel);
+}
+
+/// `VE-91`: a local pack measures the kernel Pages serves, and that kernel fits its ceiling.
+#[test]
+fn the_kernel_a_local_pack_measures_is_the_one_pages_serves_under_its_ceiling_ve_91() {
+    use verdant_core::operator::{kernel_ceiling_refusal, missing_kernel_inputs};
+    let root = super::repo_root();
+    let ch = VerdantOperatorChannel::new("sunspire-regatta").expect("operator channel");
+    let rel = std::env::temp_dir().join(format!("verdant-ve91-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&rel);
+    let pin = ch
+        .pack_repo_release_capsule(&root, "2.22.4", 38, &rel, vec![], "stitch://verdant/studio")
+        .expect("pack release (run `node scripts/build-site.mjs` for app.holo and starter/)");
+    let holo = std::fs::read(rel.join(format!("verdant-v{}.holo", pin.release_version))).unwrap();
+    let kernel = VerdantReleaseCapsule::verify_and_unpack(&holo).expect("kernel capsule");
+    assert!(kernel.payloads.contains_key("app.holo"), "kernel lacks app.holo");
+    for shell in ["index.html", "manifest.webmanifest", "icons/", "starter/"] {
+        assert!(
+            !kernel.payloads.keys().any(|p| p == shell || p.starts_with(shell)),
+            "kernel holds the Pages shell file {shell}"
+        );
+    }
+    assert_eq!(kernel.manifest.compression.as_deref(), Some("gzip"));
+    let pins: serde_json::Value =
+        serde_json::from_slice(&kernel.payloads[SERVICE_PINS_PATH]).expect("service pins");
+    assert_eq!(pins["starter"]["name"], "stitch://verdant/starter");
+    let raw = std::fs::read_to_string(root.join("model/parametric-ratchet.toml")).unwrap();
+    let max: usize = raw
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("max_release_capsule_bytes = "))
+        .and_then(|v| v.trim().parse().ok())
+        .expect("max_release_capsule_bytes");
+    assert!(holo.len() <= max, "kernel {} B over its {max} B ceiling", holo.len());
+    assert_eq!(pin.capsule_byte_len, holo.len());
+    assert_eq!(kernel_ceiling_refusal(&root, holo.len()), None);
+    assert_eq!(
+        kernel_ceiling_refusal(&root, max + 1),
+        Some(format!(
+            "refused release pack: kernel capsule is {} bytes, over max_release_capsule_bytes {max} (model/parametric-ratchet.toml)",
+            max + 1
+        ))
+    );
+
+    let mut site: std::collections::BTreeMap<String, Vec<u8>> = kernel.payloads.clone();
+    site.insert("starter/index.html".to_string(), b"<!doctype html>".to_vec());
+    for part in SERVICE_PRISM_PARTS {
+        site.entry(format!("{part}/index.html")).or_insert_with(|| b"<!doctype html>".to_vec());
+    }
+    assert!(missing_kernel_inputs(&site).is_empty());
+    let mut no_holo = site.clone();
+    no_holo.remove("app.holo");
+    assert_eq!(missing_kernel_inputs(&no_holo), vec!["app.holo".to_string()]);
+    let no_starter: std::collections::BTreeMap<String, Vec<u8>> =
+        site.into_iter().filter(|(p, _)| !p.starts_with("starter/")).collect();
+    assert_eq!(missing_kernel_inputs(&no_starter), vec!["starter/".to_string()]);
 
     let _ = std::fs::remove_dir_all(&rel);
 }

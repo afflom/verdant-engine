@@ -42,6 +42,12 @@ pub(crate) const EMBEDDED_GIT_OBJECT_FORMAT_JSON: &str =
 /// `AUTH-GIT-DIFF` catalog bytes, embedded on every target so the diff reads Git's locked defaults.
 pub(crate) const EMBEDDED_GIT_DIFF_JSON: &str = include_str!("../../../catalogs/git/git-diff.json");
 
+/// `AUTH-DEFLATE-GZIP` catalog bytes: RFC 1951 and RFC 1952 tables and the capsule encoder's
+/// parameters, embedded wherever the capsule encoder is built (`VE-91`).
+#[cfg(feature = "capsule-gzip")]
+pub(crate) const EMBEDDED_DEFLATE_FORMAT_JSON: &str =
+    include_str!("../../../catalogs/deflate/deflate-format.json");
+
 /// File-backed external authority record extracted from `model/authorities.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuthorityFileLock {

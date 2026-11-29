@@ -954,11 +954,18 @@ Feature: engine
     Then the paths, modes, blob ids, statuses and rename scores equal git diff --raw -M, every text file's hunks equal git diff's, the binary file carries no hunks, and a missing commit and a tree are each refused
     And the forge page's diff of a write it committed in the browser gives its addition, modification with its hunk and deletion, and refuses a missing commit
 
+  @VE-91 @build @rejects
+  Scenario: The kernel Pages serves is the kernel a local pack measures, under its ceiling
+    Given the distilled Verdant site Pages ships, with app.holo, the page shell and the Browser 3D Starter, and catalogs/deflate/deflate-format.json
+    When Verdant packs its release
+    Then the kernel holds app.holo and no page shell, starter or other service files, pins six service Prisms the frame rebuilds, and fits max_release_capsule_bytes
+    And a site missing app.holo or a service part and a kernel over the ceiling are each refused with the pack's answer
+
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
-    Given the distilled Verdant site with its studio, catalogs, demo, docs and forge parts
+    Given the distilled Verdant site with its studio, catalogs, demo, docs, forge and starter parts
     When Verdant packs its release
-    Then the kernel capsule holds no service part, carries a pin for each of the five service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
+    Then the kernel capsule holds no service part, carries a pin for each of the six service Prisms, the frame's own decoders rebuild every service from its parity shards to its pinned SHA-256, and a corrupted service shard is refused
 
   @VE-85 @build @rejects
   Scenario: The kernel catalog admits only what the kernel's own Observer verified, with no key

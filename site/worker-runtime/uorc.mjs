@@ -1,1 +1,146 @@
-import{DigestMismatchError as t,fail as e}from"./errors.mjs";import{sha256HexSync as r}from"./sha256.mjs";import{blake3 as n,kappa as o}from"./blake3.mjs";export const MAGIC=Uint8Array.of(85,79,82,67,2,1);export const MAGIC_V6=Uint8Array.of(85,79,82,67,2,2);export const SEAL_LENGTH=32;export const KAPPA_LENGTH=71;export const APPLICATION_BUDGET=Object.freeze({objects:16,bytes:2**30});const s=(new TextEncoder).encode("UORC-SHA256-CHAIN-v1\0");function a(t){const e=new Uint8Array(t.reduce((t,e)=>t+e.length,0));let r=0;for(const n of t)e.set(n,r),r+=n.length;return e}const c=t=>function(t){const e=new Uint8Array(t.length/2);for(let r=0;r<e.length;r+=1)e[r]=parseInt(t.slice(2*r,2*r+2),16);return e}(r(a(t)));export function kappa(t){return`sha256:${r(t)}`}export function isKappa(t){return"string"==typeof t&&/^sha256:[0-9a-f]{64}$/.test(t)}const i=t=>e("archive.version",`there is no holo format ${t}`);export function labelOf(t,e){return 6===t?o(e):5===t?kappa(e):i(t)}export function isLabel(t,e){return 5===t?isKappa(e):6===t&&"string"==typeof e&&/^blake3:[0-9a-f]{64}$/.test(e)}export function formatOf(t){return t.length<6||!h(t.subarray(0,5),MAGIC.subarray(0,5))?null:1===t[5]?5:2===t[5]?6:null}export function sealOf(t,e){return 6===t?n(e):5===t?chain(e):i(t)}export const sealName=t=>6===t?"BLAKE3":"UORC-SHA256-CHAIN-v1";export function isUorc(t){return t.length>=4&&85===t[0]&&79===t[1]&&82===t[2]&&67===t[3]}export function chain(t){let e=c([s,Uint8Array.of(0)]);const r=t.length-t.length%64;for(let n=0;n<r;n+=64)e=c([s,Uint8Array.of(1),e,t.subarray(n,n+64)]);const n=t.subarray(r);return c([s,Uint8Array.of(2),e,Uint8Array.of(n.length),n])}function l(t){const e=[];for(;t>=128;)e.push(t%128|128),t=Math.floor(t/128);return e.push(t),Uint8Array.from(e)}function u(t,e){let r=0,n=1;const o=e;for(;;){if(e>=t.length||e-o>7)return null;const s=t[e];if(e+=1,r+=(127&s)*n,n*=128,s<128)return 0===s&&e-o>1?null:Number.isSafeInteger(r)?[r,e]:null}}export function writeObjects(t,e=5){const r=[6===e?MAGIC_V6:5===e?MAGIC:i(e),Uint8Array.of(0,0),l(t.length)];for(const e of t)r.push(l(e.length));r.push(l(t.reduce((t,e)=>t+e.length,0)));const n=a([...r,...t]);return a([n,sealOf(e,n)])}function h(t,e){if(t.length!==e.length)return!1;for(let r=0;r<t.length;r+=1)if(t[r]!==e[r])return!1;return!0}export function layout(t,r=APPLICATION_BUDGET){const n=formatOf(t);null===n&&e("archive.magic","a holo v5 or v6 file is a UORC archive (format 2, profile 1 or 2)"),t.length<40&&e("archive.bounds","UORC archive is truncated");const o=t.subarray(0,t.length-32),s=t.subarray(t.length-32),a=h(sealOf(n,o),s);0===o[6]&&0===o[7]||e("archive.bounds","a holo is a self-contained archive whose objects are stored raw");let c=u(o,8);c||e("archive.bounds","object count is not a ULEB128");const[i]=c;let l=c[1];(0===i||i>r.objects)&&e("archive.bounds",`archive declares ${i} objects; a holo holds 1 to ${r.objects}`);const f=[];let b=0;for(let t=0;t<i;t+=1)c=u(o,l),c||e("archive.bounds","object length is not a ULEB128"),b+=c[0],b>r.bytes&&e("archive.bounds","archive exceeds the decode budget"),f.push(c[0]),l=c[1];c=u(o,l),c||e("archive.bounds","body length is not a ULEB128");const[p,g]=c;p===b&&o.length-g===b||e("archive.bounds","body length disagrees with the objects or the archive has trailing bytes");const y=[];let A=g;for(const t of f)y.push({offset:A,length:t,bytes:o.subarray(A,A+t)}),A+=t;return{format:n,objects:y,sealed:a,seal:s,preimage:o}}export function readObjects(e,r=APPLICATION_BUDGET){const n=formatOf(e);if(null!==n&&e.length>=32&&!h(sealOf(n,e.subarray(0,e.length-32)),e.subarray(e.length-32)))throw new t(`integrity failure: the holo was altered: its ${sealName(n)} seal does not match`,{check:"holo.integrity"});return layout(e,r).objects.map(t=>t.bytes)}
+import { DigestMismatchError, fail } from './errors.mjs';
+import { sha256HexSync } from './sha256.mjs';
+import { blake3, kappa as blake3Label } from './blake3.mjs';
+export const MAGIC = Uint8Array.of(0x55, 0x4f, 0x52, 0x43, 0x02, 0x01);
+export const MAGIC_V6 = Uint8Array.of(0x55, 0x4f, 0x52, 0x43, 0x02, 0x02);
+export const SEAL_LENGTH = 32;
+export const KAPPA_LENGTH = 71;
+export const APPLICATION_BUDGET = Object.freeze({ objects: 16, bytes: 2 ** 30 });
+const TAG = new TextEncoder().encode('UORC-SHA256-CHAIN-v1\0');
+function fromHex(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) out[i] = parseInt(hex.slice(2 * i, 2 * i + 2), 16);
+  return out;
+}
+function concat(parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+const sha256 = (parts) => fromHex(sha256HexSync(concat(parts)));
+export function kappa(bytes) {
+  return `sha256:${sha256HexSync(bytes)}`;
+}
+export function isKappa(label) {
+  return typeof label === 'string' && /^sha256:[0-9a-f]{64}$/.test(label);
+}
+const noFormat = (format) => fail('archive.version', `there is no holo format ${format}`);
+export function labelOf(format, bytes) {
+  if (format === 6) return blake3Label(bytes);
+  if (format === 5) return kappa(bytes);
+  return noFormat(format);
+}
+export function isLabel(format, label) {
+  if (format === 5) return isKappa(label);
+  return format === 6 && typeof label === 'string' && /^blake3:[0-9a-f]{64}$/.test(label);
+}
+export function formatOf(bytes) {
+  if (bytes.length < 6 || !equal(bytes.subarray(0, 5), MAGIC.subarray(0, 5))) return null;
+  return bytes[5] === 1 ? 5 : bytes[5] === 2 ? 6 : null;
+}
+export function sealOf(format, preimage) {
+  if (format === 6) return blake3(preimage);
+  if (format === 5) return chain(preimage);
+  return noFormat(format);
+}
+export const sealName = (format) => (format === 6 ? 'BLAKE3' : 'UORC-SHA256-CHAIN-v1');
+export function isUorc(bytes) {
+  return bytes.length >= 4 && bytes[0] === 0x55 && bytes[1] === 0x4f && bytes[2] === 0x52 && bytes[3] === 0x43;
+}
+export function chain(preimage) {
+  let c = sha256([TAG, Uint8Array.of(0)]);
+  const whole = preimage.length - (preimage.length % 64);
+  for (let at = 0; at < whole; at += 64) c = sha256([TAG, Uint8Array.of(1), c, preimage.subarray(at, at + 64)]);
+  const tail = preimage.subarray(whole);
+  return sha256([TAG, Uint8Array.of(2), c, Uint8Array.of(tail.length), tail]);
+}
+function uleb(n) {
+  const out = [];
+  while (n >= 0x80) {
+    out.push((n % 0x80) | 0x80);
+    n = Math.floor(n / 0x80);
+  }
+  out.push(n);
+  return Uint8Array.from(out);
+}
+function readUleb(bytes, at) {
+  let value = 0;
+  let scale = 1;
+  const start = at;
+  for (;;) {
+    if (at >= bytes.length || at - start > 7) return null;
+    const byte = bytes[at];
+    at += 1;
+    value += (byte & 0x7f) * scale;
+    scale *= 0x80;
+    if (byte < 0x80) {
+      if (byte === 0 && at - start > 1) return null; // not the shortest form
+      if (!Number.isSafeInteger(value)) return null;
+      return [value, at];
+    }
+  }
+}
+export function writeObjects(objects, format = 5) {
+  const magic = format === 6 ? MAGIC_V6 : format === 5 ? MAGIC : noFormat(format);
+  const header = [magic, Uint8Array.of(0, 0), uleb(objects.length)];
+  for (const object of objects) header.push(uleb(object.length));
+  header.push(uleb(objects.reduce((n, o) => n + o.length, 0)));
+  const preimage = concat([...header, ...objects]);
+  return concat([preimage, sealOf(format, preimage)]);
+}
+function equal(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+export function layout(bytes, budget = APPLICATION_BUDGET) {
+  const format = formatOf(bytes);
+  if (format === null) fail('archive.magic', 'a holo v5 or v6 file is a UORC archive (format 2, profile 1 or 2)');
+  if (bytes.length < 8 + SEAL_LENGTH) fail('archive.bounds', 'UORC archive is truncated');
+  const preimage = bytes.subarray(0, bytes.length - SEAL_LENGTH);
+  const seal = bytes.subarray(bytes.length - SEAL_LENGTH);
+  const sealed = equal(sealOf(format, preimage), seal);
+  if (preimage[6] !== 0 || preimage[7] !== 0) fail('archive.bounds', 'a holo is a self-contained archive whose objects are stored raw');
+  let read = readUleb(preimage, 8);
+  if (!read) fail('archive.bounds', 'object count is not a ULEB128');
+  const [count] = read;
+  let at = read[1];
+  if (count === 0 || count > budget.objects) fail('archive.bounds', `archive declares ${count} objects; a holo holds 1 to ${budget.objects}`);
+  const lengths = [];
+  let total = 0;
+  for (let i = 0; i < count; i += 1) {
+    read = readUleb(preimage, at);
+    if (!read) fail('archive.bounds', 'object length is not a ULEB128');
+    total += read[0];
+    if (total > budget.bytes) fail('archive.bounds', 'archive exceeds the decode budget');
+    lengths.push(read[0]);
+    at = read[1];
+  }
+  read = readUleb(preimage, at);
+  if (!read) fail('archive.bounds', 'body length is not a ULEB128');
+  const [bodyLength, start] = read;
+  if (bodyLength !== total || preimage.length - start !== total) {
+    fail('archive.bounds', 'body length disagrees with the objects or the archive has trailing bytes');
+  }
+  const objects = [];
+  let offset = start;
+  for (const length of lengths) {
+    objects.push({ offset, length, bytes: preimage.subarray(offset, offset + length) });
+    offset += length;
+  }
+  return { format, objects, sealed, seal, preimage };
+}
+export function readObjects(bytes, budget = APPLICATION_BUDGET) {
+  const format = formatOf(bytes);
+  if (format !== null && bytes.length >= SEAL_LENGTH) {
+    const preimage = bytes.subarray(0, bytes.length - SEAL_LENGTH);
+    if (!equal(sealOf(format, preimage), bytes.subarray(bytes.length - SEAL_LENGTH))) {
+      throw new DigestMismatchError(`integrity failure: the holo was altered: its ${sealName(format)} seal does not match`, { check: 'holo.integrity' });
+    }
+  }
+  return layout(bytes, budget).objects.map((object) => object.bytes);
+}

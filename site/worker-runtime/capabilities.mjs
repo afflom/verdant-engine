@@ -1,1 +1,120 @@
-import{CapabilityDeniedError as e,fail as t}from"./errors.mjs";export const CAPABILITIES_SCHEMA="prism/capabilities/1";export const DEFAULT_SET="default";export const CAPABILITY_KINDS=Object.freeze(["outbound-hosts","key-value-stores","variables","providers"]);const s=/^[a-z][a-z0-9-]*$/,n=Object.freeze({"outbound-hosts":/^([*]|[a-z][a-z0-9+.-]*):\/\/([*]|([*][.])?[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*)(:([*]|[0-9]{1,5}))?$/,"key-value-stores":/^([*]|[a-z0-9][a-z0-9_-]*)$/,variables:/^([*]|[a-z][a-z0-9_]*)$/,providers:/^([*]|[a-z][a-z0-9-]*)$/}),o=CAPABILITY_KINDS.flatMap(e=>[`allow-${e}`,`deny-${e}`]),a=Object.freeze({http:"80",https:"443",ws:"80",wss:"443"}),r=e=>null!==e&&"object"==typeof e&&!Array.isArray(e),i=e=>t("capabilities.invalid",e);function c(e,t){r(t)||i(`set ${e} must be an object`);for(const s of Object.keys(t)){o.includes(s)||i(`set ${e} has an unknown member ${s}; a set has ${o.join(", ")}`);const a=t[s],r=s.slice(s.indexOf("-")+1);Array.isArray(a)||i(`${e}.${s} must be an array`);for(const t of a)"string"==typeof t&&n[r].test(t)||i(`${e}.${s} has a malformed entry ${JSON.stringify(t)}`);new Set(a).size!==a.length&&i(`${e}.${s} repeats an entry`)}}export function parseCapabilities(e){let t=e;if(e instanceof Uint8Array&&(t=new TextDecoder("utf-8",{fatal:!0}).decode(e)),"string"==typeof t)try{t=JSON.parse(t)}catch(e){i(`capability file is not JSON: ${e.message}`)}r(t)||i("a capability file is a JSON object");for(const e of Object.keys(t))"schema"!==e&&"sets"!==e&&i(`unknown member ${e}; a capability file has schema and sets`);t.schema!==CAPABILITIES_SCHEMA&&i(`schema must be ${CAPABILITIES_SCHEMA}, not ${JSON.stringify(t.schema)}`),r(t.sets)||i("sets must be an object of named sets"),Object.hasOwn(t.sets,"default")||i("sets has no default set");for(const[e,n]of Object.entries(t.sets))s.test(e)||i(`set name ${JSON.stringify(e)} must match ${s.source}`),c(e,n);return Object.freeze({schema:t.schema,sets:Object.freeze(Object.fromEntries(Object.entries(t.sets).map(([e,t])=>[e,Object.freeze(Object.fromEntries(Object.entries(t).map(([e,t])=>[e,Object.freeze([...t])])))])))})}function l(e,t,s){return"outbound-hosts"===e?function(e,t){const s=function(e){const[t,s]=e.split("://"),n=s.indexOf(":");return n<0?{scheme:t,host:s,port:null}:{scheme:t,host:s.slice(0,n),port:s.slice(n+1)}}(e);if("*"!==s.scheme&&s.scheme!==t.scheme)return!1;if(s.host.startsWith("*.")){if(!t.host.endsWith(s.host.slice(1)))return!1}else if("*"!==s.host&&s.host!==t.host)return!1;return"*"===s.port||(null===s.port?t.port===(a[t.scheme]??""):s.port===t.port)}(t,s):"*"===t||t===s}export function grantOf(s,n="default"){null==s||Object.hasOwn(s.sets,n)||i(`the capability file has no set ${n}; it has ${Object.keys(s.sets).join(", ")}`);const o=s?s.sets[n]:{},r=e=>o[e]??[],c=(e,s)=>{if(CAPABILITY_KINDS.includes(e)||t("capabilities.kind",`unknown capability kind ${e}; the kinds are ${CAPABILITY_KINDS.join(", ")}`),"string"!=typeof s)return!1;const n="outbound-hosts"===e?function(e){let t;try{t=new URL(e)}catch{return null}const s=t.protocol.slice(0,-1);return t.hostname?{scheme:s,host:t.hostname.toLowerCase(),port:t.port||a[s]||""}:null}(s):s;return null!==n&&r(`allow-${e}`).some(t=>l(e,t,n))&&!r(`deny-${e}`).some(t=>l(e,t,n))},u=s?n:null;return Object.freeze({set:u,members:s?o:null,allows:c,assert(t,s){if(!c(t,s))throw new e(null===u?`${t} ${JSON.stringify(s)} is denied: no capability file grants anything`:`${t} ${JSON.stringify(s)} is denied by capability set ${u}`,{check:`capabilities.${t}`,details:{kind:t,resource:s,set:u}})},linkImport(t){throw new e(`guest import ${t.module}.${t.name} (${t.kind}) is denied: the world hologram:guest/core-wasm@1 lists no imports, so no capability set can grant one`,{check:"capabilities.import",details:{import:{module:t.module,name:t.name,kind:t.kind},set:u}})}})}export const NO_CAPABILITIES=grantOf(null);
+import { CapabilityDeniedError, fail } from './errors.mjs';
+export const CAPABILITIES_SCHEMA = 'prism/capabilities/1';
+export const DEFAULT_SET = 'default';
+export const CAPABILITY_KINDS = Object.freeze(['outbound-hosts', 'key-value-stores', 'variables', 'providers']);
+const SET_NAME = /^[a-z][a-z0-9-]*$/;
+const ENTRY = Object.freeze({
+  'outbound-hosts': /^([*]|[a-z][a-z0-9+.-]*):\/\/([*]|([*][.])?[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*)(:([*]|[0-9]{1,5}))?$/,
+  'key-value-stores': /^([*]|[a-z0-9][a-z0-9_-]*)$/,
+  variables: /^([*]|[a-z][a-z0-9_]*)$/,
+  providers: /^([*]|[a-z][a-z0-9-]*)$/,
+});
+const MEMBERS = CAPABILITY_KINDS.flatMap((kind) => [`allow-${kind}`, `deny-${kind}`]);
+const DEFAULT_PORTS = Object.freeze({ http: '80', https: '443', ws: '80', wss: '443' });
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const invalid = (message) => fail('capabilities.invalid', message);
+function checkSet(name, set) {
+  if (!isObject(set)) invalid(`set ${name} must be an object`);
+  for (const member of Object.keys(set)) {
+    if (!MEMBERS.includes(member)) invalid(`set ${name} has an unknown member ${member}; a set has ${MEMBERS.join(', ')}`);
+    const entries = set[member];
+    const kind = member.slice(member.indexOf('-') + 1);
+    if (!Array.isArray(entries)) invalid(`${name}.${member} must be an array`);
+    for (const entry of entries) {
+      if (typeof entry !== 'string' || !ENTRY[kind].test(entry)) invalid(`${name}.${member} has a malformed entry ${JSON.stringify(entry)}`);
+    }
+    if (new Set(entries).size !== entries.length) invalid(`${name}.${member} repeats an entry`);
+  }
+}
+export function parseCapabilities(source) {
+  let value = source;
+  if (source instanceof Uint8Array) value = new TextDecoder('utf-8', { fatal: true }).decode(source);
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch (error) {
+      invalid(`capability file is not JSON: ${error.message}`);
+    }
+  }
+  if (!isObject(value)) invalid('a capability file is a JSON object');
+  for (const member of Object.keys(value)) {
+    if (member !== 'schema' && member !== 'sets') invalid(`unknown member ${member}; a capability file has schema and sets`);
+  }
+  if (value.schema !== CAPABILITIES_SCHEMA) invalid(`schema must be ${CAPABILITIES_SCHEMA}, not ${JSON.stringify(value.schema)}`);
+  if (!isObject(value.sets)) invalid('sets must be an object of named sets');
+  if (!Object.hasOwn(value.sets, DEFAULT_SET)) invalid(`sets has no ${DEFAULT_SET} set`);
+  for (const [name, set] of Object.entries(value.sets)) {
+    if (!SET_NAME.test(name)) invalid(`set name ${JSON.stringify(name)} must match ${SET_NAME.source}`);
+    checkSet(name, set);
+  }
+  return Object.freeze({
+    schema: value.schema,
+    sets: Object.freeze(
+      Object.fromEntries(Object.entries(value.sets).map(([name, set]) => [name, Object.freeze(Object.fromEntries(Object.entries(set).map(([m, e]) => [m, Object.freeze([...e])])))])),
+    ),
+  });
+}
+function parseHostEntry(entry) {
+  const [scheme, rest] = entry.split('://');
+  const colon = rest.indexOf(':');
+  return colon < 0 ? { scheme, host: rest, port: null } : { scheme, host: rest.slice(0, colon), port: rest.slice(colon + 1) };
+}
+function hostMatches(entry, url) {
+  const e = parseHostEntry(entry);
+  if (e.scheme !== '*' && e.scheme !== url.scheme) return false;
+  if (e.host.startsWith('*.')) {
+    if (!url.host.endsWith(e.host.slice(1))) return false;
+  } else if (e.host !== '*' && e.host !== url.host) return false;
+  if (e.port === '*') return true;
+  if (e.port === null) return url.port === (DEFAULT_PORTS[url.scheme] ?? '');
+  return e.port === url.port;
+}
+function requestedUrl(resource) {
+  let url;
+  try {
+    url = new URL(resource);
+  } catch {
+    return null;
+  }
+  const scheme = url.protocol.slice(0, -1);
+  if (!url.hostname) return null;
+  return { scheme, host: url.hostname.toLowerCase(), port: url.port || DEFAULT_PORTS[scheme] || '' };
+}
+function matches(kind, entry, resource) {
+  if (kind === 'outbound-hosts') return hostMatches(entry, resource);
+  return entry === '*' || entry === resource;
+}
+export function grantOf(capabilities, setName = DEFAULT_SET) {
+  if (capabilities !== null && capabilities !== undefined && !Object.hasOwn(capabilities.sets, setName)) {
+    invalid(`the capability file has no set ${setName}; it has ${Object.keys(capabilities.sets).join(', ')}`);
+  }
+  const set = capabilities ? capabilities.sets[setName] : {};
+  const list = (member) => set[member] ?? [];
+  const allows = (kind, resource) => {
+    if (!CAPABILITY_KINDS.includes(kind)) fail('capabilities.kind', `unknown capability kind ${kind}; the kinds are ${CAPABILITY_KINDS.join(', ')}`);
+    if (typeof resource !== 'string') return false;
+    const subject = kind === 'outbound-hosts' ? requestedUrl(resource) : resource;
+    if (subject === null) return false;
+    return list(`allow-${kind}`).some((e) => matches(kind, e, subject)) && !list(`deny-${kind}`).some((e) => matches(kind, e, subject));
+  };
+  const name = capabilities ? setName : null;
+  return Object.freeze({
+    set: name,
+    members: capabilities ? set : null,
+    allows,
+    assert(kind, resource) {
+      if (allows(kind, resource)) return;
+      throw new CapabilityDeniedError(
+        name === null ? `${kind} ${JSON.stringify(resource)} is denied: no capability file grants anything` : `${kind} ${JSON.stringify(resource)} is denied by capability set ${name}`,
+        { check: `capabilities.${kind}`, details: { kind, resource, set: name } },
+      );
+    },
+    linkImport(entry) {
+      throw new CapabilityDeniedError(
+        `guest import ${entry.module}.${entry.name} (${entry.kind}) is denied: the world hologram:guest/core-wasm@1 lists no imports, so no capability set can grant one`,
+        { check: 'capabilities.import', details: { import: { module: entry.module, name: entry.name, kind: entry.kind }, set: name } },
+      );
+    },
+  });
+}
+export const NO_CAPABILITIES = grantOf(null);

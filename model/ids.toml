@@ -991,7 +991,7 @@ statement = "A browser holds Verdant kernel shards: it imports a verdant/git-his
 id = "VE-84"
 level = "build"
 suite = "engine"
-statement = "The release capsule every subscriber hosts is the kernel Prism alone: the Observer, its organs, Stitch and the frame. Studio, catalogs, demo, docs and forge are each packed and sharded as their own Prism under shards/<part>/, the kernel capsule carries each one's pin at generated/service-pins.json, and the frame rebuilds a requested service from its shards only when it matches the pin the kernel carries, refusing a corrupted service shard"
+statement = "The release capsule every subscriber hosts is the kernel Prism alone: the Observer, its organs, Stitch and the frame. Studio, catalogs, demo, docs, forge and the Browser 3D Starter are each packed and sharded as their own Prism under shards/<part>/, the kernel capsule carries each one's pin at generated/service-pins.json, and the frame rebuilds a requested service from its shards only when it matches the pin the kernel carries, refusing a corrupted service shard"
 
 [[id]]
 id = "VE-85"
@@ -1033,6 +1033,12 @@ level = "build"
 suite = "engine"
 statement = "The diff between two commits of a Verdant-hosted Git history is the one git diff gives on its mirror with Git's defaults: paths pair by name in Git's order with raw statuses A, D, M, R and T, renames are found exactly by blob, then by unique basename at 75% and by span-hash similarity of at least 50% with their similarity index, and each text file's hunks are xdiff's Myers hunks with the indent heuristic, three lines of context, unified numbering and Git's function line, while a binary file carries none and a missing commit or a tree is refused; the forge page gives the same diff in the browser from the engine's code compiled to WebAssembly (site/forge, diff) (AUTH-GIT-DIFF)"
 
+
+[[id]]
+id = "VE-91"
+level = "build"
+suite = "engine"
+statement = "The kernel a local release pack measures is the kernel Pages serves, and it fits its ceiling: the pack refuses a site missing app.holo or any service part, keeps the Pages gateway shell (the root index.html, manifest.webmanifest and icons/) out of the kernel, packs the Browser 3D Starter as its own service Prism, refuses a kernel over max_release_capsule_bytes, and seals every capsule body with Verdant's own optimal-parse DEFLATE encoder, an RFC 1952 gzip member that every reader inflates unchanged, which the pack inflates back before sealing so an encoder fault refuses the pack instead of shipping (AUTH-DEFLATE-GZIP)"
 [[id]]
 id = "VTK-65"
 level = "build"
