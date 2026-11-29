@@ -42,41 +42,59 @@ async function reposOf(target, credential) {
   return out;
 }
 const runName = () => document.getElementById('repo').value.trim().toLowerCase().replace('/', '-');
+// Each repository is written to this origin's storage as it is read and marked done when complete, so a run that
+// stops (a closed tab, a crash) resumes at the first unfinished repository and holds little in memory.
+async function runDir(create) {
+  return (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import', { create })).getDirectoryHandle(runName(), { create });
+}
+async function has(dir, name) { try { await dir.getFileHandle(name); return true; } catch { return false; } }
 document.getElementById('run').onclick = async () => {
   const target = document.getElementById('repo').value.trim();
   const tokenField = document.getElementById('token');
   const credential = tokenField.value; tokenField.value = '';
   const seats = (await (await fetch('../seats.jsonl')).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  const lines = [], requests = [], counts = {}, done = [], failed = [];
+  const counts = {}, failed = []; let skipped = 0, done = 0;
   let repos;
   try { repos = await reposOf(target, credential); } catch (e) { log('stopped: ' + e.message); return; }
+  const dir = await runDir(true);
   for (const [owner, repo] of repos) {
+    const name = repo.toLowerCase();
+    if (await has(dir, name + '.done')) { skipped++; done++; continue; }
+    const rec = await (await dir.getFileHandle(name + '.records.jsonl', { create: true })).createWritable();
+    const req = await (await dir.getFileHandle(name + '.requests.tsv', { create: true })).createWritable();
+    let n = 0;
     try {
-      for await (const { rec, request } of importRepo({ owner, repo, credential, seats })) {
-        lines.push(JSON.stringify({ repo: repo.toLowerCase(), ...rec })); requests.push(repo.toLowerCase() + '\t' + request);
-        counts[rec.kind] = (counts[rec.kind] || 0) + 1;
-        if (lines.length % 25 === 0) log(`${done.length + 1} of ${repos.length}: ${repo}\n` + JSON.stringify(counts));
+      for await (const { rec: r, request } of importRepo({ owner, repo, credential, seats })) {
+        await rec.write(JSON.stringify({ repo: name, ...r }) + '\n'); await req.write(name + '\t' + request + '\n');
+        counts[r.kind] = (counts[r.kind] || 0) + 1;
+        if (++n % 25 === 0) log(`${done + 1} of ${repos.length}: ${repo}` + (skipped ? ` (${skipped} already done)` : '') + '\n' + JSON.stringify(counts));
       }
-      done.push(repo);
-    } catch (e) { failed.push(`${repo}: ${e.message}`); }
+      await rec.close(); await req.close();
+      await (await (await dir.getFileHandle(name + '.done', { create: true })).createWritable()).close();
+      done++;
+    } catch (e) { await rec.abort(); await req.abort(); failed.push(`${repo}: ${e.message}`); }
   }
-  const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import', { create: true })).getDirectoryHandle(runName(), { create: true });
-  for (const [name, text] of [['records.jsonl', lines.join('\n') + '\n'], ['requests.tsv', requests.join('\n') + '\n']]) {
-    const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
-  }
-  log(`done: ${done.length} of ${repos.length} repositories ` + JSON.stringify(counts) + (failed.length ? '\nnot read: ' + failed.join('; ') : '') + '\nPress Save files to hand them to Studio.');
+  log(`done: ${done} of ${repos.length} repositories` + (skipped ? ` (${skipped} from an earlier run)` : '') + ' ' + JSON.stringify(counts) +
+    (failed.length ? '\nnot read: ' + failed.join('; ') + '\nPress Import again to retry them.' : '') + '\nPress Save files to hand them to Studio.');
 };
 // Hands a finished run's files to the person, from this origin's storage, without fetching GitHub again.
+// The files are joined lazily as Blobs of the stored files, so nothing is read into memory.
 document.getElementById('save').onclick = async () => {
-  const repo = runName();
   try {
-    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import')).getDirectoryHandle(repo);
-    for (const name of ['records.jsonl', 'requests.tsv']) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(await (await dir.getFileHandle(name)).getFile());
-      a.download = repo + '-' + name; a.click();
+    const dir = await runDir(false); const parts = { 'records.jsonl': [], 'requests.tsv': [] };
+    for await (const [name, handle] of dir.entries()) {
+      for (const kind of Object.keys(parts)) {
+        if (!name.endsWith('.' + kind)) continue;
+        if (await has(dir, name.slice(0, -kind.length - 1) + '.done')) parts[kind].push([name, await handle.getFile()]);
+      }
     }
-  } catch { log('No finished import of ' + repo + ' is held here yet.'); }
+    for (const [kind, files] of Object.entries(parts)) {
+      files.sort((x, y) => x[0] < y[0] ? -1 : 1);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(files.map((f) => f[1])));
+      a.download = runName() + '-' + kind; a.click();
+    }
+  } catch { log('No finished import of ' + runName() + ' is held here yet.'); }
 };
 </script>
 </body>
