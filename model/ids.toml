@@ -1046,6 +1046,12 @@ level = "build"
 suite = "engine"
 statement = "The repository import page is a slice of a Verdant-hosted history served as its own service Prism (site/import, stitch://verdant/import): site/import/source.json names the history, its capsule kappa and commit, and each sliced file's path and Git blob id, every file under site/import equals the blob it names, and the kernel pins the import Prism so a browser fetches that page and its adapter without the history they come from (AUTH-GIT-OBJECT-FORMAT, AUTH-STITCH-SELF-HOSTING)"
 [[id]]
+id = "VE-92"
+level = "build"
+suite = "engine"
+statement = "Verdant reads Khronos glTF 2.0 with its own reader: a GLB container or JSON document, every accessor through its buffer view with byte stride, integer normalization and sparse substitution, and the meshes, materials, textures, nodes (a matrix decomposed into translation, rotation and scale), skins, animations and scenes that refer to each other by index, refusing a wrong GLB version, a truncated container, an index out of range, a component type outside glTF 2.0 and an accessor past its view; the gltf crate is only the native image decoder and a second oracle, and the kernel's WebAssembly does not link it (AUTH-KHRONOS-GLTF2-FORMAT)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

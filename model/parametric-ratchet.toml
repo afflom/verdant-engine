@@ -58,7 +58,7 @@ max_unlifted_workspace_modules = 0
 
 [frontier_ratchet]
 frontier_register = "frontier.toml"
-frontier_rust_tree_sha256 = "123323360ca7d94ee8e79a332b724937d6d345f740e22c9049bc7ff75ee7a386"
+frontier_rust_tree_sha256 = "96cfa8441c35e6c2275f5055d0756b78d8f0f4c3af454e8bc7d9a40769e31828"
 min_lifted_functions = 621
 max_residue_functions = 1147
 max_uncertified_functions = 1301
@@ -67,9 +67,9 @@ max_uncertified_functions = 1301
 wasm_core_path = "site/verdant-wasm.wasm"
 max_wasm_core_bytes = 155648
 wasm_uorc_path = "site/verdant-uorc.wasm"
-max_wasm_uorc_bytes = 1716224
+max_wasm_uorc_bytes = 1486848
 frame_pin_path = "site/frame/frame-pin.json"
-max_release_capsule_bytes = 802816
+max_release_capsule_bytes = 761856
 max_handwritten_rust_file_lines = 1145
 rust_line_exclude = ["crates/verdant-tensor/src/prism_kernel.rs"]
 js_surface_roots = ["site"]

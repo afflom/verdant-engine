@@ -42,6 +42,11 @@ pub(crate) const EMBEDDED_GIT_OBJECT_FORMAT_JSON: &str =
 /// `AUTH-GIT-DIFF` catalog bytes, embedded on every target so the diff reads Git's locked defaults.
 pub(crate) const EMBEDDED_GIT_DIFF_JSON: &str = include_str!("../../../catalogs/git/git-diff.json");
 
+/// `AUTH-KHRONOS-GLTF2-FORMAT` catalog bytes: the GLB framing and glTF 2.0 codes and defaults
+/// Verdant's own glTF reader reads (`VE-92`), embedded on every target.
+pub(crate) const EMBEDDED_GLTF2_FORMAT_JSON: &str =
+    include_str!("../../../catalogs/khronos/gltf2-format.json");
+
 /// `AUTH-DEFLATE-GZIP` catalog bytes: RFC 1951 and RFC 1952 tables and the capsule encoder's
 /// parameters, embedded wherever the capsule encoder is built (`VE-91`).
 #[cfg(feature = "capsule-gzip")]

@@ -287,7 +287,7 @@ pub fn export_hd_scene_to_glb(
 /// Exports a 22-joint [`crate::character::ArticulatedCharacter`] as a Khronos glTF 2.0 skinned `.glb`
 /// carrying topological joint nodes, `skins[0]` (`inverseBindMatrices` `MAT4` `F32`), `COLOR_0`,
 /// `JOINTS_0` (`VEC4` `U16`), `WEIGHTS_0` (`VEC4` `F32`), and ratified `KHR_materials_*` extensions,
-/// verified end-to-end by `gltf::import_slice`.
+/// verified end-to-end by Verdant's glTF 2.0 reader.
 pub fn export_skinned_character_to_glb(
     character: &crate::character::ArticulatedCharacter,
     hd_material: &HdPbrDescriptor,
@@ -304,12 +304,12 @@ pub fn export_skinned_character_to_glb(
         });
     }
 
-    let component_f32 = Valid(ComponentType::F32);
-    let component_u16 = Valid(ComponentType::U16);
-    let component_u32 = Valid(ComponentType::U32);
-    let target_array_buffer = Valid(Target::ArrayBuffer);
-    let target_element_buffer = Valid(Target::ElementArrayBuffer);
-    let mode_triangles = Valid(Mode::Triangles);
+    let component_f32 = crate::gltf_read::component_code("FLOAT");
+    let component_u16 = crate::gltf_read::component_code("UNSIGNED_SHORT");
+    let component_u32 = crate::gltf_read::component_code("UNSIGNED_INT");
+    let target_array_buffer = crate::gltf_read::target_code("ARRAY_BUFFER");
+    let target_element_buffer = crate::gltf_read::target_code("ELEMENT_ARRAY_BUFFER");
+    let mode_triangles = crate::gltf_read::mode_code("TRIANGLES");
 
     let pad_chunk = |buf: &mut Vec<u8>| {
         while !buf.len().is_multiple_of(GLTF_CHUNK_ALIGNMENT) {
@@ -619,11 +619,11 @@ pub fn export_scene_to_glb(
         mesh.validate()?;
     }
 
-    let component_f32 = Valid(ComponentType::F32);
-    let component_u32 = Valid(ComponentType::U32);
-    let target_array_buffer = Valid(Target::ArrayBuffer);
-    let target_element_buffer = Valid(Target::ElementArrayBuffer);
-    let mode_triangles = Valid(Mode::Triangles);
+    let component_f32 = crate::gltf_read::component_code("FLOAT");
+    let component_u32 = crate::gltf_read::component_code("UNSIGNED_INT");
+    let target_array_buffer = crate::gltf_read::target_code("ARRAY_BUFFER");
+    let target_element_buffer = crate::gltf_read::target_code("ELEMENT_ARRAY_BUFFER");
+    let mode_triangles = crate::gltf_read::mode_code("TRIANGLES");
 
     let mut bin_chunk: Vec<u8> = Vec::new();
     let mut buffer_views = Vec::new();
@@ -919,38 +919,4 @@ pub struct VerifiedGltfSummary {
     pub material_count: usize,
     /// Total binary buffer byte length across all buffers.
     pub total_buffer_bytes: usize,
-}
-
-/// Parses a `.glb` / `.gltf` slice into its validated [`gltf::Document`] and raw binary buffers
-/// without pulling in CPU image codec crates (`image`/`moxcms`/`png`/`zune-jpeg`) on `wasm32`.
-#[cfg(not(feature = "gltf-image-decode"))]
-pub(super) fn parse_glb_document_and_buffers(
-    bytes: &[u8],
-) -> Result<(gltf::Document, Vec<Vec<u8>>), AssetValidationError> {
-    let parsed =
-        gltf::Gltf::from_slice(bytes).map_err(|err| AssetValidationError::GltfOracleRejected {
-            oracle_message: err.to_string(),
-        })?;
-    let mut buffers = Vec::new();
-    let blob = parsed.blob.unwrap_or_default();
-    for buf in parsed.document.buffers() {
-        match buf.source() {
-            gltf::buffer::Source::Bin => {
-                if blob.len() < buf.length() {
-                    return Err(AssetValidationError::GltfOracleRejected {
-                        oracle_message: "GLB binary chunk shorter than declared buffer length"
-                            .to_string(),
-                    });
-                }
-                buffers.push(blob[..buf.length()].to_vec());
-            }
-            gltf::buffer::Source::Uri(_) => {
-                return Err(AssetValidationError::GltfOracleRejected {
-                    oracle_message: "external URI buffers are not supported in wasm32 GLB loader"
-                        .to_string(),
-                });
-            }
-        }
-    }
-    Ok((parsed.document, buffers))
 }

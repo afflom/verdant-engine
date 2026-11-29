@@ -56,6 +56,7 @@ pub mod gateway;
 pub mod gateway_swarm;
 pub mod geometry;
 pub mod gltf_io;
+pub mod gltf_read;
 pub mod governance;
 pub mod hd_world;
 pub mod kernel;

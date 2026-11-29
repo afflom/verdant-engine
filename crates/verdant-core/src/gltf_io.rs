@@ -1,15 +1,13 @@
 //! Khronos glTF binary (`.glb`) exporter, importer, and authoritative specification oracle.
 //!
 //! Exports hierarchical scenes, procedural meshes, and PBR metallic-roughness materials into
-//! standard ISO/IEC 12113 / Khronos glTF binary containers (`.glb`) using authoritative
-//! `gltf::json` specification enumerations (`ComponentType`, `Target`, `Mode`) and ASCII chunk
-//! signatures (`*b"glTF"`, `*b"JSON"`, `*b"BIN\0"`) with zero arbitrary magic literals, then
-//! validates every exported or imported payload through `gltf::import_slice`.
+//! standard ISO/IEC 12113 / Khronos glTF binary containers (`.glb`) using the component, target
+//! and mode codes of the locked `AUTH-KHRONOS-GLTF2-FORMAT` catalog and ASCII chunk signatures
+//! (`*b"glTF"`, `*b"JSON"`, `*b"BIN\0"`) with zero arbitrary magic literals, and reads every
+//! imported payload with Verdant's own glTF 2.0 reader ([`crate::gltf_read`], `VE-92`). Where CPU
+//! image decoding is built (`gltf-image-decode`), the `gltf` crate decodes the embedded images and
+//! stands as a second, independent oracle over every validated payload.
 
-use gltf::json::accessor::ComponentType;
-use gltf::json::buffer::Target;
-use gltf::json::mesh::Mode;
-use gltf::json::validation::Checked::Valid;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -19,6 +17,7 @@ use crate::error::AssetValidationError;
 #[cfg(any(feature = "uorc-streaming", feature = "uorc-wasm-decode"))]
 use crate::error::StreamingError;
 use crate::geometry::ProceduralMesh;
+use crate::gltf_read::{semantic, Document, Norm, Primitive};
 use crate::math::{
     four_u32, half_f64, pow10_u64, three_u32, two_u32, Aabb, Quat, Vec3, DIM_HOMOGENEOUS,
     DIM_PLANAR, DIM_SPATIAL,
@@ -36,45 +35,53 @@ const GLB_CHUNK_HEADER_BYTES: usize = DIM_PLANAR * DIM_HOMOGENEOUS;
 /// Byte length of the GLB file header (`magic` + `version` + `length` = `12` bytes).
 const GLB_FILE_HEADER_BYTES: usize = DIM_SPATIAL * DIM_HOMOGENEOUS;
 
-/// Validates a `.gltf` or `.glb` byte slice using the authoritative `gltf` specification crate,
-/// including binary buffer bounds and accessor decoding.
+/// Validates a `.gltf` or `.glb` byte slice with Verdant's own glTF 2.0 reader, including binary
+/// buffer bounds and accessor decoding; with `gltf-image-decode` the `gltf` crate must accept it too.
 pub fn validate_glb_bytes(bytes: &[u8]) -> Result<VerifiedGltfSummary, AssetValidationError> {
     #[cfg(feature = "gltf-image-decode")]
-    let (document, total_buffer_bytes) = {
-        let (doc, buffers, _images) =
-            gltf::import_slice(bytes).map_err(|err| AssetValidationError::GltfOracleRejected {
-                oracle_message: err.to_string(),
-            })?;
-        let total = buffers.iter().map(|b| b.len()).sum();
-        (doc, total)
-    };
+    let document = Document::parse(bytes, Some(oracle_import(bytes)?.0))?;
     #[cfg(not(feature = "gltf-image-decode"))]
-    let (document, total_buffer_bytes) = {
-        let (doc, buffers) = parse_glb_document_and_buffers(bytes)?;
-        let total = buffers.iter().map(Vec::len).sum();
-        (doc, total)
-    };
+    let document = Document::parse(bytes, None)?;
+    let total_buffer_bytes = document.buffers.iter().map(Vec::len).sum();
 
-    for mesh in document.meshes() {
-        for prim in mesh.primitives() {
-            if prim.get(&gltf::Semantic::Positions).is_none() {
+    let position = semantic("position", None);
+    for mesh in &document.meshes {
+        for (p_idx, prim) in mesh.primitives.iter().enumerate() {
+            if !prim.attributes.contains_key(&position) {
                 return Err(AssetValidationError::GltfOracleRejected {
                     oracle_message: format!(
                         "mesh {:?} primitive {} lacks POSITION attribute",
-                        mesh.name(),
-                        prim.index()
+                        mesh.name.as_deref(),
+                        p_idx
                     ),
                 });
             }
         }
     }
+    if let Some(a_idx) = document.unreadable_accessor() {
+        return Err(AssetValidationError::GltfOracleRejected {
+            oracle_message: format!("accessor {a_idx} exceeds its buffer view"),
+        });
+    }
 
     Ok(VerifiedGltfSummary {
-        node_count: document.nodes().count(),
-        mesh_count: document.meshes().count(),
-        material_count: document.materials().count(),
+        node_count: document.nodes.len(),
+        mesh_count: document.meshes.len(),
+        material_count: document.materials.len(),
         total_buffer_bytes,
     })
+}
+
+/// The `gltf` crate's import of `bytes`: resolved buffers and decoded images, by index.
+#[cfg(feature = "gltf-image-decode")]
+fn oracle_import(
+    bytes: &[u8],
+) -> Result<(Vec<Vec<u8>>, Vec<gltf::image::Data>), AssetValidationError> {
+    let (_doc, bufs, imgs) =
+        gltf::import_slice(bytes).map_err(|err| AssetValidationError::GltfOracleRejected {
+            oracle_message: err.to_string(),
+        })?;
+    Ok((bufs.into_iter().map(|b| b.0).collect(), imgs))
 }
 
 /// Decoded host-bounded `RGBA8` texture payload extracted from a Khronos `.glb` image buffer.
@@ -146,7 +153,8 @@ fn normalize_weights_permille(raw: [f32; DIM_HOMOGENEOUS]) -> [u16; DIM_HOMOGENE
 
 #[allow(clippy::too_many_arguments)]
 fn import_gltf_node_recursive(
-    node: &gltf::Node<'_>,
+    document: &Document,
+    node_idx: usize,
     parent_entity: Option<EntityId>,
     scene: &mut SceneWorld,
     meshes: &[ProceduralMesh],
@@ -154,12 +162,15 @@ fn import_gltf_node_recursive(
     mesh_first_prim_mat: &[Option<usize>],
     visited: &mut std::collections::BTreeSet<usize>,
 ) {
-    if !visited.insert(node.index()) {
+    if !visited.insert(node_idx) {
         return;
     }
+    let Some(node) = document.nodes.get(node_idx) else {
+        return;
+    };
     let i2 = 1usize + 1usize;
     let i3 = i2 + 1usize;
-    let (t, r, s) = node.transform().decomposed();
+    let (t, r, s) = (node.translation, node.rotation, node.scale);
     let local_transform = Transform {
         translation: Vec3::new(f64::from(t[0]), f64::from(t[1]), f64::from(t[i2])),
         rotation: Quat {
@@ -172,10 +183,7 @@ fn import_gltf_node_recursive(
         scale: Vec3::new(f64::from(s[0]), f64::from(s[1]), f64::from(s[i2])),
     };
 
-    let m_idx = node
-        .mesh()
-        .map(|m| m.index())
-        .filter(|&idx| idx < meshes.len());
+    let m_idx = node.mesh.filter(|&idx| idx < meshes.len());
     let local_bounds = m_idx.map_or_else(
         || {
             let h = half_f64();
@@ -186,19 +194,18 @@ fn import_gltf_node_recursive(
     // The exporter records EntityRole per node. Unknown third-party extras
     // keep the physical default, even when multiple nodes instance one mesh.
     let role = node
-        .extras()
+        .extras
         .as_ref()
-        .and_then(|raw| serde_json::from_slice::<serde_json::Value>(raw.get().as_bytes()).ok())
         .and_then(|extras| serde_json::from_value::<EntityRole>(extras.get("role")?.clone()).ok())
-        .unwrap_or(if node.skin().is_some() {
+        .unwrap_or(if node.skin.is_some() {
             EntityRole::ArticulatedRig
         } else {
             EntityRole::StaticArchitecture
         });
     let name = node
-        .name()
-        .map(ToOwned::to_owned)
-        .unwrap_or_else(|| format!("GlbNode_{}", node.index()));
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("GlbNode_{node_idx}"));
 
     let eid = scene.spawn(
         name,
@@ -217,9 +224,10 @@ fn import_gltf_node_recursive(
         scene.attach_renderable(eid, mesh_slot, mat_slot);
     }
 
-    for child in node.children() {
+    for &child in &node.children {
         import_gltf_node_recursive(
-            &child,
+            document,
+            child,
             Some(eid),
             scene,
             meshes,
@@ -406,16 +414,15 @@ pub fn import_glb_to_scene_bounded(
     max_tex_edge_px: u32,
 ) -> Result<ImportedGlbScene, AssetValidationError> {
     #[cfg(feature = "gltf-image-decode")]
-    let (document, buffers, images) = {
-        let (doc, bufs, imgs) =
-            gltf::import_slice(bytes).map_err(|err| AssetValidationError::GltfOracleRejected {
-                oracle_message: err.to_string(),
-            })?;
-        let raw_bufs: Vec<Vec<u8>> = bufs.into_iter().map(|b| b.0).collect();
-        (doc, raw_bufs, imgs)
+    let (document, images) = {
+        let (bufs, imgs) = oracle_import(bytes)?;
+        (Document::parse(bytes, Some(bufs))?, imgs)
     };
     #[cfg(not(feature = "gltf-image-decode"))]
-    let (document, buffers) = parse_glb_document_and_buffers(bytes)?;
+    let document = Document::parse(bytes, None)?;
+    let attr = |prim: &Primitive, role: &str, set: Option<usize>| {
+        prim.attributes.get(&semantic(role, set)).copied()
+    };
 
     // Identify the most frequently referenced Khronos PBR `baseColorTexture` images and bind each
     // material's companion `metallicRoughnessTexture`, `normalTexture`, and `emissiveTexture` so
@@ -432,21 +439,13 @@ pub fn import_glb_to_scene_bounded(
     let mut mr_src_idx: Option<usize> = None;
     let mut norm_src_idx: Option<usize> = None;
     let mut emis_src_idx: Option<usize> = None;
-    for mesh in document.meshes() {
-        for prim in mesh.primitives() {
-            let mat = prim.material();
-            let pbr = mat.pbr_metallic_roughness();
-            let mr_i = pbr
-                .metallic_roughness_texture()
-                .map(|info| info.texture().source().index());
-            let nm_i = mat
-                .normal_texture()
-                .map(|info| info.texture().source().index());
-            let em_i = mat
-                .emissive_texture()
-                .map(|info| info.texture().source().index());
-            if let Some(info) = pbr.base_color_texture() {
-                let src_idx = info.texture().source().index();
+    for mesh in &document.meshes {
+        for prim in &mesh.primitives {
+            let mat = document.material_of(prim);
+            let mr_i = document.texture_source(mat.metallic_roughness_texture);
+            let nm_i = document.texture_source(mat.normal_texture);
+            let em_i = document.texture_source(mat.emissive_texture);
+            if let Some(src_idx) = document.texture_source(mat.base_color_texture) {
                 *tex_usage.entry(src_idx).or_insert(0) += 1;
                 let entry = companion_pbr.entry(src_idx).or_default();
                 if entry.mr.is_none() {
@@ -644,19 +643,18 @@ pub fn import_glb_to_scene_bounded(
 
     let default_ior = (four_u32() as f32) / (three_u32() as f32);
     let mut materials = Vec::new();
-    for (idx, mat) in document.materials().enumerate() {
-        let pbr = mat.pbr_metallic_roughness();
+    for (idx, mat) in document.materials.iter().enumerate() {
         materials.push(PbrMaterial {
             name: mat
-                .name()
-                .map(ToOwned::to_owned)
+                .name
+                .clone()
                 .unwrap_or_else(|| format!("GlbMaterial_{idx}")),
-            base_color_factor: pbr.base_color_factor(),
-            metallic_factor: pbr.metallic_factor(),
-            roughness_factor: pbr.roughness_factor(),
-            emissive_factor: mat.emissive_factor(),
+            base_color_factor: mat.base_color_factor,
+            metallic_factor: mat.metallic_factor,
+            roughness_factor: mat.roughness_factor,
+            emissive_factor: mat.emissive_factor,
             ior: default_ior,
-            double_sided: mat.double_sided(),
+            double_sided: mat.double_sided,
         });
     }
     if materials.is_empty() {
@@ -679,20 +677,23 @@ pub fn import_glb_to_scene_bounded(
     let i2 = 1usize + 1usize;
 
     let max_skin_joints = document
-        .skins()
-        .map(|s| s.joints().count())
+        .skins
+        .iter()
+        .map(Vec::len)
         .max()
         .unwrap_or(usize::from(u16::MAX) + 1);
     let i3 = i2 + 1usize;
 
-    for (m_idx, mesh) in document.meshes().enumerate() {
-        let tri_prims: Vec<_> = mesh
-            .primitives()
-            .filter(|p| p.mode() == gltf::mesh::Mode::Triangles)
+    let triangles = crate::gltf_read::mode_code("TRIANGLES");
+    for (m_idx, mesh) in document.meshes.iter().enumerate() {
+        let tri_prims: Vec<&Primitive> = mesh
+            .primitives
+            .iter()
+            .filter(|p| p.mode == triangles)
             .collect();
         let Some(first_prim) = tri_prims.first() else {
             return Err(AssetValidationError::EmptyMeshTopology {
-                mesh_name: mesh.name().unwrap_or("GlbMesh").to_string(),
+                mesh_name: mesh.name.as_deref().unwrap_or("GlbMesh").to_string(),
             });
         };
         let bake_mat_tint = tri_prims.len() > 1;
@@ -707,35 +708,32 @@ pub fn import_glb_to_scene_bounded(
         let mut any_prim_in_atlas = false;
         let uv_sentinel = -(1.0_f32 + 1.0_f32);
 
-        for prim in &tri_prims {
-            let prim_tex_src = prim
-                .material()
-                .pbr_metallic_roughness()
-                .base_color_texture()
-                .map(|info| info.texture().source().index());
+        for &prim in &tri_prims {
+            let prim_mat = document.material_of(prim);
+            let prim_tex_src = document.texture_source(prim_mat.base_color_texture);
             let prim_atlas_xform = prim_tex_src
                 .and_then(|si| atlas_src_to_tile.get(&si).copied())
                 .and_then(|slot| atlas_tile_transforms.get(slot).copied());
             if prim_atlas_xform.is_some() {
                 any_prim_in_atlas = true;
             }
-            let reader = prim.reader(|buffer| buffers.get(buffer.index()).map(Vec::as_slice));
-            let prim_pos: Vec<[f32; DIM_SPATIAL]> = reader
-                .read_positions()
+            let prim_pos: Vec<[f32; DIM_SPATIAL]> = attr(prim, "position", None)
+                .and_then(|a| document.read_f32::<DIM_SPATIAL>(a, Norm::Declared))
                 .ok_or_else(|| AssetValidationError::GltfOracleRejected {
                     oracle_message: format!("mesh {m_idx} missing POSITION attribute"),
-                })?
-                .collect();
+                })?;
             let v_count = prim_pos.len();
             if v_count == 0 || positions.len().saturating_add(v_count) > (u32::MAX as usize) {
                 return Err(AssetValidationError::EmptyMeshTopology {
-                    mesh_name: mesh.name().unwrap_or("GlbMesh").to_string(),
+                    mesh_name: mesh.name.as_deref().unwrap_or("GlbMesh").to_string(),
                 });
             }
             let base_vertex = positions.len() as u32;
             positions.extend_from_slice(&prim_pos);
 
-            match reader.read_normals() {
+            match attr(prim, "normal", None)
+                .and_then(|a| document.read_f32::<DIM_SPATIAL>(a, Norm::Declared))
+            {
                 Some(iter) => {
                     let mut n_read = 0usize;
                     for n in iter {
@@ -764,9 +762,11 @@ pub fn import_glb_to_scene_bounded(
                 None => normals.resize(positions.len(), [0.0, 1.0, 0.0]),
             }
 
-            match reader.read_tex_coords(0) {
+            match attr(prim, "texcoord", Some(0))
+                .and_then(|a| document.read_f32::<DIM_PLANAR>(a, Norm::Always))
+            {
                 Some(tc) => {
-                    uvs.extend(tc.into_f32());
+                    uvs.extend(tc);
                     if uvs.len() < positions.len() {
                         uvs.resize(positions.len(), [0.0, 0.0]);
                     }
@@ -775,16 +775,12 @@ pub fn import_glb_to_scene_bounded(
             }
 
             let mat_tint = if bake_mat_tint {
-                prim.material().pbr_metallic_roughness().base_color_factor()
+                prim_mat.base_color_factor
             } else {
                 [1.0, 1.0, 1.0, 1.0]
             };
             #[cfg(feature = "gltf-image-decode")]
-            let base_tex_img = prim
-                .material()
-                .pbr_metallic_roughness()
-                .base_color_texture()
-                .and_then(|info| images.get(info.texture().source().index()));
+            let base_tex_img = prim_tex_src.and_then(|si| images.get(si));
             let uv_start = uvs.len().saturating_sub(v_count);
             for local_i in 0..v_count {
                 if let Some(xf) = prim_atlas_xform {
@@ -798,9 +794,9 @@ pub fn import_glb_to_scene_bounded(
                     atlas_uvs.push([uv_sentinel, uv_sentinel]);
                 }
             }
-            match reader.read_colors(0) {
+            match attr(prim, "color", Some(0)).and_then(|a| document.read_rgba(a)) {
                 Some(col) => {
-                    for (local_i, c) in col.into_rgba_f32().enumerate() {
+                    for (local_i, c) in col.into_iter().enumerate() {
                         #[cfg(feature = "gltf-image-decode")]
                         let tex = base_tex_img.map_or([1.0, 1.0, 1.0, 1.0], |img| {
                             let uv = uvs.get(uv_start + local_i).copied().unwrap_or([0.0, 0.0]);
@@ -843,9 +839,9 @@ pub fn import_glb_to_scene_bounded(
                 }
             }
 
-            match reader.read_indices() {
-                Some(ind) => {
-                    for raw_idx in ind.into_u32() {
+            match prim.indices.and_then(|a| document.read_u32(a)) {
+                Some((ind, _)) => {
+                    for raw_idx in ind {
                         if (raw_idx as usize) >= v_count {
                             return Err(AssetValidationError::GltfOracleRejected {
                                 oracle_message: format!(
@@ -863,9 +859,21 @@ pub fn import_glb_to_scene_bounded(
                 }
             }
 
-            if let (Some(j_iter), Some(w_iter)) = (reader.read_joints(0), reader.read_weights(0)) {
+            let joints_flat = attr(prim, "joints", Some(0))
+                .and_then(|a| document.read_u32(a))
+                .filter(|(_, width)| *width == DIM_HOMOGENEOUS);
+            let weights = attr(prim, "weights", Some(0))
+                .and_then(|a| document.read_f32::<DIM_HOMOGENEOUS>(a, Norm::Always));
+            if let (Some((j_flat, _)), Some(w_list)) = (joints_flat, weights) {
                 let before_w = prim_weights.len();
-                for (joints, raw_w) in j_iter.into_u16().zip(w_iter.into_f32()) {
+                let j_iter = j_flat.chunks_exact(DIM_HOMOGENEOUS).map(|j| {
+                    let mut out = [0u16; DIM_HOMOGENEOUS];
+                    for (o, &x) in out.iter_mut().zip(j) {
+                        *o = x as u16;
+                    }
+                    out
+                });
+                for (joints, raw_w) in j_iter.zip(w_list) {
                     let norm_w = normalize_weights_permille(raw_w);
                     if let Ok(sw) = SkinWeights4::new(joints, norm_w, max_skin_joints.max(1)) {
                         prim_weights.push(sw);
@@ -884,8 +892,8 @@ pub fn import_glb_to_scene_bounded(
 
         let pm = ProceduralMesh {
             name: mesh
-                .name()
-                .map(ToOwned::to_owned)
+                .name
+                .clone()
                 .unwrap_or_else(|| format!("GlbMesh_{m_idx}")),
             positions,
             normals,
@@ -895,7 +903,7 @@ pub fn import_glb_to_scene_bounded(
             morph_targets: Vec::new(),
         };
         pm.validate()?;
-        mesh_first_prim_mat.push(first_prim.material().index());
+        mesh_first_prim_mat.push(first_prim.material);
         meshes.push(pm);
         skin_weights.push(prim_weights);
         mesh_atlas_uvs.push(atlas_uvs);
@@ -905,36 +913,33 @@ pub fn import_glb_to_scene_bounded(
     // Extract acyclic Skeletons from glTF Skins:
     let mut node_parent: std::collections::BTreeMap<usize, usize> =
         std::collections::BTreeMap::new();
-    for node in document.nodes() {
-        for child in node.children() {
-            node_parent.insert(child.index(), node.index());
+    for (n_idx, node) in document.nodes.iter().enumerate() {
+        for &child in &node.children {
+            node_parent.insert(child, n_idx);
         }
     }
 
     let mut skeletons = Vec::new();
     let mut skin_joint_node_map: Vec<std::collections::BTreeMap<usize, usize>> = Vec::new();
-    for skin in document.skins() {
-        let skin_nodes: Vec<_> = skin.joints().collect();
+    for skin_nodes in &document.skins {
         if skin_nodes.is_empty() {
             continue;
         }
         let mut node_to_joint = std::collections::BTreeMap::new();
-        for (j_idx, jn) in skin_nodes.iter().enumerate() {
-            node_to_joint.insert(jn.index(), j_idx);
+        for (j_idx, &jn) in skin_nodes.iter().enumerate() {
+            node_to_joint.insert(jn, j_idx);
         }
         let mut joints = Vec::with_capacity(skin_nodes.len());
-        for (j_idx, jn) in skin_nodes.iter().enumerate() {
-            let (t, r, _s) = jn.transform().decomposed();
+        for (j_idx, &jn_idx) in skin_nodes.iter().enumerate() {
+            let jn = &document.nodes[jn_idx];
+            let (t, r) = (jn.translation, jn.rotation);
             let parent_joint = node_parent
-                .get(&jn.index())
+                .get(&jn_idx)
                 .and_then(|p_node| node_to_joint.get(p_node).copied())
                 .filter(|&pj| pj < j_idx);
             let is_root = j_idx == 0;
             joints.push(Joint {
-                name: jn
-                    .name()
-                    .map(ToOwned::to_owned)
-                    .unwrap_or_else(|| format!("Joint_{j_idx}")),
+                name: jn.name.clone().unwrap_or_else(|| format!("Joint_{j_idx}")),
                 parent_index: if is_root {
                     0
                 } else {
@@ -961,7 +966,7 @@ pub fn import_glb_to_scene_bounded(
     let mut clips = Vec::new();
     if let (Some(skel), Some(node_to_joint)) = (skeletons.first(), skin_joint_node_map.first()) {
         let ms_scale = pow10_u64(three_u32()) as f32;
-        for (a_idx, anim) in document.animations().enumerate() {
+        for (a_idx, anim) in document.animations.iter().enumerate() {
             let mut times_ms = std::collections::BTreeSet::new();
             times_ms.insert(0_u64);
             let mut trans_tracks: std::collections::BTreeMap<usize, Vec<(u64, Vec3)>> =
@@ -969,36 +974,45 @@ pub fn import_glb_to_scene_bounded(
             let mut rot_tracks: std::collections::BTreeMap<usize, Vec<(u64, Quat)>> =
                 std::collections::BTreeMap::new();
 
-            for ch in anim.channels() {
-                let target_node = ch.target().node().index();
+            let (translation, rotation) =
+                (Document::path("translation"), Document::path("rotation"));
+            for ch in &anim.channels {
+                let Some(target_node) = ch.node else {
+                    continue;
+                };
                 let Some(&joint_idx) = node_to_joint.get(&target_node) else {
                     continue;
                 };
-                let reader = ch.reader(|buffer| buffers.get(buffer.index()).map(Vec::as_slice));
-                let Some(inputs) = reader.read_inputs() else {
+                let Some(inputs) = document.read_f32::<1>(ch.input, Norm::Declared) else {
                     continue;
                 };
                 let stamp_ms: Vec<u64> = inputs
-                    .map(|sec| (sec.max(0.0) * ms_scale).round() as u64)
+                    .into_iter()
+                    .map(|[sec]| (sec.max(0.0) * ms_scale).round() as u64)
                     .collect();
                 for &t in &stamp_ms {
                     times_ms.insert(t);
                 }
-                if let Some(outputs) = reader.read_outputs() {
-                    match outputs {
-                        gltf::animation::util::ReadOutputs::Translations(iter) => {
+                {
+                    if ch.path == translation {
+                        if let Some(iter) =
+                            document.read_f32::<DIM_SPATIAL>(ch.output, Norm::Declared)
+                        {
                             let samples: Vec<(u64, Vec3)> = stamp_ms
                                 .into_iter()
-                                .zip(iter.map(|v| {
+                                .zip(iter.into_iter().map(|v| {
                                     Vec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[i2]))
                                 }))
                                 .collect();
                             trans_tracks.insert(joint_idx, samples);
                         }
-                        gltf::animation::util::ReadOutputs::Rotations(rot) => {
+                    } else if ch.path == rotation {
+                        if let Some(rot) =
+                            document.read_f32::<DIM_HOMOGENEOUS>(ch.output, Norm::Always)
+                        {
                             let samples: Vec<(u64, Quat)> = stamp_ms
                                 .into_iter()
-                                .zip(rot.into_f32().map(|q| {
+                                .zip(rot.into_iter().map(|q| {
                                     Quat {
                                         x: f64::from(q[0]),
                                         y: f64::from(q[1]),
@@ -1010,7 +1024,6 @@ pub fn import_glb_to_scene_bounded(
                                 .collect();
                             rot_tracks.insert(joint_idx, samples);
                         }
-                        _ => {}
                     }
                 }
             }
@@ -1051,8 +1064,8 @@ pub fn import_glb_to_scene_bounded(
             }
             clips.push(SkeletalClip {
                 name: anim
-                    .name()
-                    .map(ToOwned::to_owned)
+                    .name
+                    .clone()
                     .unwrap_or_else(|| format!("GlbClip_{a_idx}")),
                 duration_millis,
                 keyframes,
@@ -1063,12 +1076,14 @@ pub fn import_glb_to_scene_bounded(
     let mut scene = SceneWorld::new();
     let mut visited = std::collections::BTreeSet::new();
     if let Some(default_scene) = document
-        .default_scene()
-        .or_else(|| document.scenes().next())
+        .scene
+        .or_else(|| (!document.scenes.is_empty()).then_some(0))
+        .and_then(|i| document.scenes.get(i))
     {
-        for root_node in default_scene.nodes() {
+        for &root_node in default_scene {
             import_gltf_node_recursive(
-                &root_node,
+                &document,
+                root_node,
                 None,
                 &mut scene,
                 &meshes,
@@ -1078,10 +1093,11 @@ pub fn import_glb_to_scene_bounded(
             );
         }
     }
-    for node in document.nodes() {
-        if !node_parent.contains_key(&node.index()) && !visited.contains(&node.index()) {
+    for n_idx in 0..document.nodes.len() {
+        if !node_parent.contains_key(&n_idx) && !visited.contains(&n_idx) {
             import_gltf_node_recursive(
-                &node,
+                &document,
+                n_idx,
                 None,
                 &mut scene,
                 &meshes,

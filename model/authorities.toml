@@ -177,3 +177,12 @@ artifact = "catalogs/deflate/deflate-format.json"
 checksum = "c09ff97ac429de91b92cf67878b47552a93d2c9126a59398abf14295586f9768"
 statement = "A DEFLATE stream is a series of stored, fixed-Huffman or dynamic-Huffman blocks of literals and length-distance pairs within a 32 KiB window, each dynamic block carrying its own run-length coded code lengths; a gzip member wraps one such stream in a 10-byte header, a CRC-32 and the input length. Any parse of the input is a valid stream, so an encoder may search for the cheapest one."
 realized_by = ["VE-91"]
+
+[[authority]]
+id = "AUTH-KHRONOS-GLTF2-FORMAT"
+name = "Khronos glTF 2.0 core format (ISO/IEC 12113:2022)"
+citation = "Khronos Group, glTF 2.0 Specification, ISO/IEC 12113:2022, sections 3 and 4 and the JSON schema (https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html, https://github.com/KhronosGroup/glTF/tree/main/specification/2.0/schema)"
+artifact = "catalogs/khronos/gltf2-format.json"
+checksum = "4aae3ecd7fd81145c30c77fe9c377702e246b045488b8bb605789f2ecb5bf81a"
+statement = "A glTF 2.0 asset is a JSON document, alone or as the first chunk of a little-endian GLB container whose optional second chunk holds the binary buffer; accessors read typed elements of a component type and an element type from buffer views, with an optional byte stride, normalization of integer components and sparse substitution, and meshes, materials, nodes, skins and animations refer to each other by index, with the defaults the specification fixes."
+realized_by = ["VE-92"]

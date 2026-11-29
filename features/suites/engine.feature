@@ -967,6 +967,13 @@ Feature: engine
     When Verdant packs its release
     Then every file under site/import hashes to the Git blob id its slice names and no other file is there, and the kernel pins stitch://verdant/import
 
+  @VE-92 @build @rejects
+  Scenario: Verdant reads glTF 2.0 with its own reader and the kernel's WebAssembly carries no gltf crate
+    Given an HD domain scene and a skinned character exported to GLB, and catalogs/khronos/gltf2-format.json
+    When Verdant's own glTF 2.0 reader reads them with no outside resolver, as on wasm32
+    Then every accessor reads within its buffer view, the imported meshes equal the exported ones vertex for vertex, the skeleton and its skin weights come back whole, and the gltf crate accepts the same payloads
+    And a GLB of the wrong version and a truncated GLB are refused, and site/verdant-uorc.wasm links neither gltf nor gltf-json
+
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
     Given the distilled Verdant site with its studio, catalogs, demo, docs, forge, starter and import parts

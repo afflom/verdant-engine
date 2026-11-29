@@ -2257,8 +2257,8 @@ fn engine_ve_38() {
 
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let registry = CatalogBundleRegistry::load_from_repo_dir(&repo_root)
-        .expect("all 13 SHA-256-locked authority catalogs load and cross-validate");
-    assert_eq!(registry.file_locks.len(), 13);
+        .expect("all 14 SHA-256-locked authority catalogs load and cross-validate");
+    assert_eq!(registry.file_locks.len(), 14);
     assert_eq!(registry.domain_packs.domains.len(), 4);
     assert_eq!(registry.khronos_hd.materials.len(), 8);
     assert_eq!(registry.khronos_hd.rigs.len(), 4);
@@ -2318,7 +2318,7 @@ fn engine_ve_38() {
     );
 
     // 2. Export 22-joint Skinned Character to `.glb` (`skins`, `inverseBindMatrices`, `JOINTS_0`, `WEIGHTS_0`, `COLOR_0`)
-    // and round-trip through `import_glb_to_scene` (`gltf::import_slice` oracle):
+    // and round-trip through `import_glb_to_scene` (Verdant's glTF 2.0 reader, `gltf` crate oracle):
     let meridian = registry
         .instantiate_domain_pack("meridian-observatory", Some(2))
         .expect("meridian pack");
@@ -3307,4 +3307,68 @@ fn engine_ve_41() {
             && studio_html.contains("id=\"studio-scale-badge\""),
         "Verdant Studio must scale dynamically without superfluous manual video-resolution toggles"
     );
+}
+
+/// `VE-92`: Verdant reads glTF 2.0 with its own reader, and the kernel's WebAssembly carries no
+/// `gltf` crate.
+#[test]
+fn verdant_reads_gltf_with_its_own_reader_and_the_kernel_wasm_carries_no_gltf_crate_ve_92() {
+    use std::path::Path;
+    use verdant_core::gltf_io::{
+        export_hd_scene_to_glb, export_skinned_character_to_glb, import_glb_to_scene,
+        validate_glb_bytes,
+    };
+    use verdant_core::gltf_read::{Document, Norm};
+    use verdant_core::standards::CatalogBundleRegistry;
+
+    let registry = CatalogBundleRegistry::embedded().expect("embedded catalogs");
+    let pack = registry
+        .instantiate_domain_pack("glasshouse-chronicle", Some(2))
+        .expect("glasshouse pack");
+    let scene =
+        export_hd_scene_to_glb(&pack.sector.scene, &pack.sector.meshes, &pack.hd_materials)
+            .expect("export HD scene");
+
+    // The reader alone (no resolver, as on wasm32) reads every buffer view and accessor, and the
+    // importer rebuilds the exported meshes vertex for vertex.
+    let doc = Document::parse(&scene, None).expect("Verdant's reader reads the GLB");
+    assert_eq!(doc.unreadable_accessor(), None);
+    assert_eq!(doc.meshes.len(), pack.sector.meshes.len());
+    let pos = doc.meshes[0].primitives[0].attributes["POSITION"];
+    let read: Vec<[f32; 3]> = doc.read_f32::<3>(pos, Norm::Declared).expect("positions");
+    assert_eq!(read, pack.sector.meshes[0].positions);
+    let summary = validate_glb_bytes(&scene).expect("both readers accept it");
+    assert_eq!(summary.mesh_count, doc.meshes.len());
+    let imported = import_glb_to_scene(&scene).expect("import");
+    for (got, want) in imported.meshes.iter().zip(&pack.sector.meshes) {
+        assert_eq!(got.positions, want.positions);
+        assert_eq!(got.indices, want.indices);
+    }
+
+    let skinned = export_skinned_character_to_glb(&pack.characters[0], &pack.hd_materials[0])
+        .expect("export skinned character");
+    let rig = import_glb_to_scene(&skinned).expect("import skinned character");
+    assert_eq!(rig.skeletons[0].joints.len(), pack.characters[0].skeleton.joints.len());
+    assert_eq!(rig.skin_weights[0].len(), pack.characters[0].bind_mesh.vertex_count());
+
+    // Malformed payloads are refused.
+    let mut wrong_version = scene.clone();
+    wrong_version[4] = 3;
+    assert!(Document::parse(&wrong_version, None).is_err());
+    assert!(import_glb_to_scene(&scene[..scene.len() / 2]).is_err());
+
+    // The gltf crate is only the native image decoder and second oracle: the kernel's wasm build
+    // does not link it.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest = std::fs::read_to_string(root.join("crates/verdant-core/Cargo.toml")).unwrap();
+    assert!(manifest.contains(r#"gltf-image-decode = ["dep:gltf", "gltf/import"]"#));
+    assert!(manifest.lines().any(|l| l.starts_with("gltf = ") && l.contains("optional = true")));
+    let wasm = std::fs::read(root.join("site/verdant-uorc.wasm")).expect("site/verdant-uorc.wasm");
+    for crate_src in [&b"/gltf-1.4.1/src/"[..], b"/gltf-json-1.4.1/src/"] {
+        assert!(
+            !wasm.windows(crate_src.len()).any(|w| w == crate_src),
+            "verdant-uorc.wasm links {}",
+            String::from_utf8_lossy(crate_src)
+        );
+    }
 }

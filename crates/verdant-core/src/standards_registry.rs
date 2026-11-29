@@ -351,6 +351,10 @@ impl CatalogBundleRegistry {
             "catalogs/git/git-diff.json",
             crate::standards::EMBEDDED_GIT_DIFF_JSON.as_bytes(),
         );
+        raw_files.insert(
+            "catalogs/khronos/gltf2-format.json",
+            crate::standards::EMBEDDED_GLTF2_FORMAT_JSON.as_bytes(),
+        );
         #[cfg(feature = "capsule-gzip")]
         raw_files.insert(
             "catalogs/deflate/deflate-format.json",
