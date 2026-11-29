@@ -58,7 +58,7 @@ max_unlifted_workspace_modules = 0
 
 [frontier_ratchet]
 frontier_register = "frontier.toml"
-frontier_rust_tree_sha256 = "78f1407440a6921304694550119b3ccd7b2abb775699e1abc92fcb6cc30dcab1"
+frontier_rust_tree_sha256 = "1e93daeb9826984621d4a43843fb0a100271d7bef33122ffc344c76d2f65c7dc"
 min_lifted_functions = 621
 max_residue_functions = 1147
 max_uncertified_functions = 1301

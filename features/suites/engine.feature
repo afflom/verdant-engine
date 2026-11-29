@@ -947,6 +947,13 @@ Feature: engine
     When the page reads and lists the history, then writes a new nested file, a change to an executable file and the removal of a directory's only file on main behind the caller's gates
     Then a failing or throwing gate commits nothing, the gates see the new tree, the new capsule, pin and every shard equal the native commit and hosting of the same change, the maintainer's signature over the new pin and its parent verifies, the new capsule reopens from the store and takes a second write, the view serves a file of the new head with its media type, and a tampered shard, an unknown branch, another commit, a directory and an unsafe path are each refused
 
+  @VE-90 @build
+  Scenario: The diff between two commits of a Verdant-hosted history is its mirror's git diff
+    Given a Git repository whose second commit edits a file in two places, renames one file exactly and one with edits, adds, removes, adds a last newline, changes a mode and edits a binary file, imported into VerdantVcs, and catalogs/git/git-diff.json
+    When Verdant diffs the two commits from the hosted pack
+    Then the paths, modes, blob ids, statuses and rename scores equal git diff --raw -M, every text file's hunks equal git diff's, the binary file carries no hunks, and a missing commit and a tree are each refused
+    And the forge page's diff of a write it committed in the browser gives its addition, modification with its hunk and deletion, and refuses a missing commit
+
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
     Given the distilled Verdant site with its studio, catalogs, demo, docs and forge parts

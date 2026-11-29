@@ -1,0 +1,76 @@
+{
+  "spec": "verdant/imported-authority-catalog/1",
+  "authorityId": "AUTH-GIT-DIFF",
+  "standard": "Git's diff of two trees as documented and implemented in Git 2.43.0 with its defaults: git-diff(1), diff-format(5) raw output, diff-generate-patch unified hunks, the xdiff library (xprepare.c, xdiffi.c, xemit.c, xutils.c) and diffcore rename detection (diffcore-rename.c, diffcore-delta.c)",
+  "source": "https://github.com/git/git/tree/v2.43.0 (Documentation/, xdiff/, diffcore-rename.c, diffcore-delta.c, diff.c)",
+  "license": "GPL-2.0-only for git, LGPL-2.1-or-later for xdiff (behavior and constants cited, not copied)",
+  "defaults": {
+    "algorithm": "myers",
+    "indentHeuristic": true,
+    "contextLines": 3,
+    "interHunkContext": 0,
+    "renames": true,
+    "renameScore": 30000,
+    "maxScore": 60000,
+    "basenameFactor": 0.5,
+    "identicalAlternatives": 100,
+    "percent": 100,
+    "renameLimit": 1000,
+    "renameEmpty": true,
+    "candidatesPerDestination": 4,
+    "binarySniffBytes": 8000
+  },
+  "xdiff": {
+    "XDL_MAX_COST_MIN": 256,
+    "XDL_HEUR_MIN_COST": 256,
+    "XDL_SNAKE_CNT": 20,
+    "XDL_K_HEUR": 4,
+    "XDL_MAX_EQLIMIT": 1024,
+    "XDL_SIMSCAN_WINDOW": 100,
+    "XDL_KPDIS_RUN": 4,
+    "MAX_INDENT": 200,
+    "MAX_BLANKS": 20,
+    "INDENT_HEURISTIC_MAX_SLIDING": 100,
+    "START_OF_FILE_PENALTY": 1,
+    "END_OF_FILE_PENALTY": 21,
+    "TOTAL_BLANK_WEIGHT": -30,
+    "POST_BLANK_WEIGHT": 6,
+    "RELATIVE_INDENT_PENALTY": -4,
+    "RELATIVE_INDENT_WITH_BLANK_PENALTY": 10,
+    "RELATIVE_OUTDENT_PENALTY": 24,
+    "RELATIVE_OUTDENT_WITH_BLANK_PENALTY": 17,
+    "RELATIVE_DEDENT_PENALTY": 23,
+    "RELATIVE_DEDENT_WITH_BLANK_PENALTY": 17,
+    "INDENT_WEIGHT": 60,
+    "TAB_WIDTH": 8,
+    "FUNC_LINE_BYTES": 80,
+    "HUNK_HEADER_BYTES": 128
+  },
+  "spanhash": {
+    "chunkBytes": 64,
+    "hashBase": 107927,
+    "accumShift": 7,
+    "accumCarry": 25,
+    "accumMultiplier": 97
+  },
+  "rawStatus": {
+    "A": "addition of a file",
+    "D": "deletion of a file",
+    "M": "modification of the contents or mode of a file",
+    "R": "renaming of a file, with its similarity score",
+    "T": "change in the type of the file (regular file, symbolic link or submodule)"
+  },
+  "hunk": {
+    "header": "@@ -<old start>[,<old count>] +<new start>[,<new count>] @@[ <function line>]",
+    "numbering": "lines are numbered from 1; an empty range starts at the line before it; a count of 1 is omitted in the header",
+    "functionLine": "the nearest earlier line of the old file, searched back to the previous hunk's search start, whose first byte is a letter, _ or $, cut to 80 bytes with trailing white space removed; it carries over when none is found",
+    "noNewline": "\\ No newline at end of file follows a last line with no LF"
+  },
+  "renames": {
+    "pairing": "deleted paths are sources and added paths destinations, in path order; empty blobs take part",
+    "exact": "a destination takes the first unused source with the same blob id, preferring one with the same basename, weighing at most identicalAlternatives; non-regular files must also share their mode",
+    "basename": "a source and destination whose basenames are each unique among the remaining ones pair when their similarity reaches renameScore + basenameFactor times (maxScore - renameScore)",
+    "inexact": "each remaining destination keeps its 4 best sources by score then same basename; the matrix sorts stably by score, then same basename; pairs at or above renameScore are taken in that order while neither side is used; skipped when destinations times sources exceed renameLimit squared",
+    "similarity": "regular files only; refused when the size difference exceeds (maxScore - minimum) / maxScore of the larger size; otherwise source bytes copied, counted over LF- or 64-byte-delimited spans hashed modulo hashBase with CR before LF ignored in text, times maxScore over the larger size"
+  }
+}

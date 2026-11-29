@@ -2,7 +2,8 @@
 //!
 //! The forge page commits inside the browser with the engine's own VE-87 code. It moves a
 //! history's pack into this module's memory once ([`vcs_open`] checks every object), reads files
-//! for its gates ([`vcs_read`], [`vcs_list`]), commits ([`vcs_commit`] appends to the pack in
+//! for its gates ([`vcs_read`], [`vcs_list`]), diffs two commits as `git diff` does
+//! ([`vcs_diff`], VE-90), commits ([`vcs_commit`] appends to the pack in
 //! place), and takes the new capsule's Stitch shards one at a time ([`vcs_shard`]), so a large
 //! history is never held twice. Buffers live in this module and are reached through the pointers
 //! it returns, so the surface needs no `unsafe` block.
@@ -174,6 +175,22 @@ pub extern "C" fn vcs_list() -> u32 {
             let paths = o
                 .list(&text(&r, "commit")?, &text(&r, "prefix")?)
                 .map_err(refuse)?;
+            Ok((serde_json::json!({ "paths": paths }), Vec::new()))
+        })
+    })())
+}
+
+/// The changes from commit `from` to commit `to` as `git diff` reports them (VE-90): replies
+/// `{paths}`, each with its statuses, modes, blob ids, rename similarity and hunks.
+#[no_mangle]
+pub extern "C" fn vcs_diff() -> u32 {
+    answer((|| {
+        let (r, _) = request()?;
+        with_open(|o| {
+            let paths = o
+                .diff(&text(&r, "from")?, &text(&r, "to")?)
+                .map_err(refuse)?;
+            let paths = serde_json::to_value(paths).map_err(refuse)?;
             Ok((serde_json::json!({ "paths": paths }), Vec::new()))
         })
     })())

@@ -78,6 +78,18 @@ if (stored.capsuleKappa !== expected.capsuleKappa) fail("the stored pin is not t
 const verdict = await verifyPinSignature(out.signature, out.pin, { maintainer: owner.prism, parentCapsuleKappa: parent.capsuleKappa });
 if (verdict.maintainer !== owner.prism) fail("the new pin's signature does not verify");
 
+// VE-90: the diff of the write is git's: one addition, one modification with its hunk, one deletion.
+const changes = await forge.diff(out.pin.capsuleKappa, head, "refs/heads/main");
+const shape = changes.map((c) => `${c.status} ${c.path}`).join(", ");
+if (shape !== "A a/c/new.txt, M a/run.sh, D gone/only.txt") fail(`the diff gave ${shape}`);
+const run = changes[1].hunks;
+const hunk = run.length === 1 ? run[0] : {};
+const hunkLines = (hunk.lines ?? []).map((l) => `${l.op}${l.text}`).join("|");
+if ([hunk.oldStart, hunk.oldCount, hunk.newStart, hunk.newCount].join(",") !== "1,1,1,1" || hunkLines !== "-echo one|+echo two") fail(`a/run.sh diffs as ${JSON.stringify(run)}`);
+let diffRefused = false;
+try { await forge.diff(out.pin.capsuleKappa, head, "0".repeat(head.length)); } catch { diffRefused = true; }
+if (!diffRefused) fail("a diff to a missing commit was not refused");
+
 // The forge view serves a file of the open head with its media type, and nothing else.
 const served = viewRead(forge, out.commit, out.commit, "a/c/new.txt");
 if (served.status !== 200 || td.decode(served.bytes) !== "new\n" || !served.type.startsWith("text/plain")) fail(`the view served ${JSON.stringify(served)}`);

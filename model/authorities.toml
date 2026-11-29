@@ -159,3 +159,12 @@ artifact = "catalogs/git/git-object-format.json"
 checksum = "fa40efbea125cd38136f6bcc1bdc7e5b213fe97eae01baddb388f35b50e37d1b"
 statement = "A Git object id is the SHA-1 of its type, decimal size, NUL and payload; commits name one tree and zero or more parents; a version 2 pack carries whole and delta entries under a SHA-1 trailer, and its version 2 index maps sorted ids to CRC-32s and offsets."
 realized_by = ["VE-82", "VE-83", "VE-87", "VE-89"]
+
+[[authority]]
+id = "AUTH-GIT-DIFF"
+name = "Git Diff of Two Trees with Its Defaults (Git 2.43.0)"
+citation = "Git 2.43.0: git-diff(1), diff-format(5), diff-generate-patch, diff-options (https://github.com/git/git/tree/v2.43.0/Documentation); its xdiff library (xdiff/xprepare.c, xdiffi.c, xemit.c, xutils.c) and diffcore rename detection (diffcore-rename.c, diffcore-delta.c) (https://github.com/git/git/tree/v2.43.0)"
+artifact = "catalogs/git/git-diff.json"
+checksum = "2199d60a42bbd2a80a6d98928de185d51681e4f6dad6417313ef1ff96f4ac64e"
+statement = "git diff pairs two trees' paths by name with raw status letters A, D, M, R and T, finds renames exactly by blob, then by unique basename, then by span-hash similarity of at least 50%, and writes Myers hunks with the indent heuristic, three lines of context and a function line in the unified format."
+realized_by = ["VE-90"]

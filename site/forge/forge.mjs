@@ -151,5 +151,14 @@ export function createForge({ wasm, store = createKernelStore() }) {
     return { commit, read: (path) => read(commit, path), list: (prefix = "") => list(commit, prefix) };
   }
 
-  return { open: openHistory, read, list, tree, write };
+  // The changes between two commits or branches of a held history, as `git diff <from> <to>` gives
+  // them on its mirror (VE-90): [{path, oldPath, oldMode, newMode, oldBlob, newBlob, status,
+  // similarity?, binary, hunks: [{oldStart, oldCount, newStart, newCount, section?, lines}]}].
+  async function diff(capsuleKappa, from, to) {
+    const { pin } = await openHistory(capsuleKappa);
+    const commit = (name) => pin.refs[name] ?? name;
+    return call("vcs_diff", { from: commit(from), to: commit(to) }).reply.paths;
+  }
+
+  return { open: openHistory, read, list, tree, write, diff };
 }

@@ -1048,6 +1048,18 @@ impl VerdantGitHistory {
 mod write;
 pub use write::{append_to_pack, CommitTail, GitFileChange, OpenHistory};
 
+#[path = "vcs_git_diff.rs"]
+mod diff;
+pub use diff::{diff_lines, GitHunk, GitHunkLine, LOCKED_GIT_DIFF_JSON};
+
+#[path = "vcs_git_tree_diff.rs"]
+mod tree_diff;
+pub use tree_diff::{diff_commits, GitObjectReader, GitPathDiff};
+
 #[cfg(test)]
 #[path = "../tests/unit/vcs_git.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/vcs_git_diff.rs"]
+mod diff_tests;

@@ -9,14 +9,14 @@
   "totalCount": 6,
   "passRatePermille": 1000,
   "liftedCoverage": {
-    "rustModules": 107,
-    "verificationTestModules": 29,
+    "rustModules": 109,
+    "verificationTestModules": 30,
     "lexleanModules": 72,
     "featureSuiteModules": 3,
-    "modelGovernanceModules": 17,
+    "modelGovernanceModules": 18,
     "automationScriptModules": 22,
     "viewpointModules": 9,
-    "totalLiftedModules": 259,
+    "totalLiftedModules": 263,
     "allCategoriesLifted": true
   },
   "checks": [
@@ -33,7 +33,7 @@
       "owningManagerId": "mgr-observer-executive",
       "category": "in-process",
       "passed": true,
-      "durationMs": 7,
+      "durationMs": 5,
       "detail": "valid=true entries=16 violations=0"
     },
     {
@@ -66,8 +66,8 @@
       "category": "in-process",
       "passed": true,
       "durationMs": 0,
-      "detail": "total=259 (rust=107, test=29, lex=72, feature=3, model=17, script=22, view=9)"
+      "detail": "total=263 (rust=109, test=30, lex=72, feature=3, model=18, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "ccc11950ce9dd77f8ed09f0326e97d1174d603462484706cd3d08da6214c4de2"
+  "reportKappaHex": "f38b9c189190e0fe76ff65a85a4623d1636d9875ffd8804a10deee8606b4b263"
 }

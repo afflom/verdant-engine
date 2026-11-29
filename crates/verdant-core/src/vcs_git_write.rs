@@ -364,6 +364,20 @@ impl OpenHistory {
         &self.closure
     }
 
+    /// The changes from commit `from` to commit `to`, as `git diff <from> <to>` reports them
+    /// (VE-90, AUTH-GIT-DIFF).
+    pub fn diff(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<super::GitPathDiff>, StitchCustodyError> {
+        super::diff_commits(
+            &mut |id| self.history.object_from(&self.entries, id),
+            from,
+            to,
+        )
+    }
+
     fn root_of(&self, commit: &str) -> Result<String, StitchCustodyError> {
         let (kind, c) = self.history.object_from(&self.entries, commit)?;
         if kind != GitObjectKind::Commit {

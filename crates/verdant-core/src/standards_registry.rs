@@ -347,6 +347,10 @@ impl CatalogBundleRegistry {
             "catalogs/git/git-object-format.json",
             EMBEDDED_GIT_OBJECT_FORMAT_JSON.as_bytes(),
         );
+        raw_files.insert(
+            "catalogs/git/git-diff.json",
+            crate::standards::EMBEDDED_GIT_DIFF_JSON.as_bytes(),
+        );
         Self::from_locked_bytes(EMBEDDED_AUTHORITIES_TOML, &raw_files)
     }
 

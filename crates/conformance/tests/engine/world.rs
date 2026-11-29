@@ -2257,8 +2257,8 @@ fn engine_ve_38() {
 
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let registry = CatalogBundleRegistry::load_from_repo_dir(&repo_root)
-        .expect("all 11 SHA-256-locked authority catalogs load and cross-validate");
-    assert_eq!(registry.file_locks.len(), 11);
+        .expect("all 12 SHA-256-locked authority catalogs load and cross-validate");
+    assert_eq!(registry.file_locks.len(), 12);
     assert_eq!(registry.domain_packs.domains.len(), 4);
     assert_eq!(registry.khronos_hd.materials.len(), 8);
     assert_eq!(registry.khronos_hd.rigs.len(), 4);

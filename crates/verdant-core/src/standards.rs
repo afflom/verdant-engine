@@ -39,6 +39,8 @@ const EMBEDDED_DOMAIN_PACKS_JSON: &str = include_str!("../../../catalogs/domains
 /// `AUTH-GIT-OBJECT-FORMAT` catalog bytes, embedded on every target so the locked registry verifies everywhere.
 pub(crate) const EMBEDDED_GIT_OBJECT_FORMAT_JSON: &str =
     include_str!("../../../catalogs/git/git-object-format.json");
+/// `AUTH-GIT-DIFF` catalog bytes, embedded on every target so the diff reads Git's locked defaults.
+pub(crate) const EMBEDDED_GIT_DIFF_JSON: &str = include_str!("../../../catalogs/git/git-diff.json");
 
 /// File-backed external authority record extracted from `model/authorities.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
