@@ -1052,6 +1052,12 @@ suite = "engine"
 statement = "Verdant reads Khronos glTF 2.0 with its own reader: a GLB container or JSON document, every accessor through its buffer view with byte stride, integer normalization and sparse substitution, and the meshes, materials, textures, nodes (a matrix decomposed into translation, rotation and scale), skins, animations and scenes that refer to each other by index, refusing a wrong GLB version, a truncated container, an index out of range, a component type outside glTF 2.0 and an accessor past its view; the gltf crate is only the native image decoder and a second oracle, and the kernel's WebAssembly does not link it (AUTH-KHRONOS-GLTF2-FORMAT)"
 
 [[id]]
+id = "VE-94"
+level = "build"
+suite = "engine"
+statement = "A browser write grows a Verdant-hosted history's pack in place by exactly the new objects, so the forge's 32-bit WebAssembly memory never holds the pack twice: a write on a 32 MiB history grows the module's memory by less than the pack and gives the capsule the native commit and hosting give, and a write the memory has no room for is refused instead of trapping (AUTH-GIT-OBJECT-FORMAT, AUTH-STITCH-SELF-HOSTING)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"

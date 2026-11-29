@@ -967,6 +967,12 @@ Feature: engine
     When Verdant packs its release
     Then every file under site/import hashes to the Git blob id its slice names and no other file is there, and the kernel pins stitch://verdant/import
 
+  @VE-94 @build
+  Scenario: A browser write grows a large history's pack in place
+    Given a hosted Git history whose pack is 32 MiB of bytes DEFLATE cannot shrink, held as its data shards
+    When the forge page commits one new file on main behind a passing gate
+    Then the forge module's memory grows by less than the pack, and the new capsule equals the native commit and hosting of the same change
+
   @VE-92 @build @rejects
   Scenario: Verdant reads glTF 2.0 with its own reader and the kernel's WebAssembly carries no gltf crate
     Given an HD domain scene and a skinned character exported to GLB, and catalogs/khronos/gltf2-format.json

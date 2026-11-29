@@ -239,3 +239,90 @@ fn a_change_is_committed_on_a_hosted_history_inside_verdant_ve_87() {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+/// `VE-94`: the forge commits on a large history without doubling its pack in memory, so a
+/// history up to most of a 32-bit WebAssembly memory still takes a write in the browser.
+#[test]
+fn a_browser_write_grows_a_large_pack_in_place_ve_94() {
+    let src = scratch("large");
+    git(&src, &["init", "-q", "-b", "main"]);
+    git(&src, &["config", "user.email", "ve94@example.org"]);
+    git(&src, &["config", "user.name", "VE-94"]);
+    // 32 MiB that DEFLATE cannot shrink (xorshift64), so the pack is as large as the blob.
+    let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+    let blob: Vec<u8> = (0..(32usize << 20) / 8)
+        .flat_map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x.to_le_bytes()
+        })
+        .collect();
+    std::fs::write(src.join("big.bin"), &blob).unwrap();
+    git(&src, &["add", "."]);
+    git(&src, &["commit", "-qm", "large"]);
+    let refs = text(
+        &src,
+        &[
+            "for-each-ref",
+            "--format=%(objectname) %(refname)",
+            "refs/heads",
+        ],
+    );
+    let ids: String = text(&src, &["rev-list", "--objects", "--all"])
+        .lines()
+        .map(|l| format!("{}\n", l.split(' ').next().unwrap()))
+        .collect();
+    let mut po = Command::new("git")
+        .current_dir(&src)
+        .args(["pack-objects", "--stdout", "-q"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    po.stdin.take().unwrap().write_all(ids.as_bytes()).unwrap();
+    let pack = po.wait_with_output().unwrap().stdout;
+    let pack_len = pack.len();
+    let (history, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").expect("import");
+    let changes = vec![(
+        "forge/import/summary.json".to_string(),
+        Some(b"{}\n".to_vec()),
+    )];
+    let who = "Verdant Observer <stitch://verdant/observer>";
+    let (next, _) = history
+        .commit_changes("refs/heads/main", &changes, "Summary\n", who, 1_764_374_400)
+        .expect("commit");
+    let (parent_shards, parent) = history
+        .host("stitch://verdant/ve94-large", 4, 8, vec![])
+        .expect("host parent");
+    let (_, pin) = next
+        .host("stitch://verdant/ve94-large", 4, 8, vec![])
+        .expect("host");
+    let d = scratch("large-forge");
+    std::fs::write(d.join("pin.json"), parent.to_json().unwrap()).unwrap();
+    for s in &parent_shards[..4] {
+        std::fs::write(
+            d.join(format!("shard-{}.stch", s.index)),
+            s.to_binary_stch2(),
+        )
+        .unwrap();
+    }
+    let o = Command::new("node")
+        .current_dir(super::repo_root())
+        .arg("crates/conformance/tests/engine/check-forge-large.mjs")
+        .arg(&d)
+        .arg(pack_len.to_string())
+        .arg(&pin.capsule_kappa)
+        .output()
+        .expect("run check-forge-large.mjs");
+    assert!(
+        o.status.success()
+            && String::from_utf8_lossy(&o.stdout)
+                .contains("forge-large: VERIFIED stitch://verdant/ve94-large"),
+        "large forge write failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -465,6 +465,15 @@ impl OpenHistory {
             self.history
                 .tail_with(&self.entries, branch, changes, message, identity, seconds)?;
         let pack = &mut self.history.pack;
+        // Grow the pack by exactly the new objects: a doubling growth of a large history would
+        // need twice its size at once, past what a 32-bit WebAssembly memory can hold (`VE-94`).
+        pack.try_reserve_exact(t.tail.len()).map_err(|e| {
+            refuse(format!(
+                "no room to append {} bytes to a {}-byte pack: {e}",
+                t.tail.len(),
+                pack.len()
+            ))
+        })?;
         let base = pack.len() - id_len();
         pack.truncate(base);
         pack[FOUR + FOUR..FOUR * (TWO + 1)].copy_from_slice(&t.objects.to_be_bytes());
