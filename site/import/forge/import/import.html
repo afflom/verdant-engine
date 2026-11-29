@@ -23,7 +23,7 @@
   <input id="repo" value="uor-foundation/lexlean">
   <label for="token">Read-only GitHub token</label>
   <input id="token" type="password" autocomplete="off">
-  <button id="run">Import</button>
+  <button id="run">Import</button> <button id="save">Save files</button>
   <pre id="log"></pre>
 </main>
 <script type="module">
@@ -46,7 +46,19 @@ document.getElementById('run').onclick = async () => {
   for (const [name, text] of [['records.jsonl', lines.join('\n') + '\n'], ['requests.tsv', requests.join('\n') + '\n']]) {
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
   }
-  log('done: ' + JSON.stringify(counts) + '\nSaved in this origin\'s storage under studio-import/' + repo.toLowerCase() + '/');
+  log('done: ' + JSON.stringify(counts) + '\nSaved in this origin\'s storage under studio-import/' + repo.toLowerCase() + '/. Press Save files to hand them to Studio.');
+};
+// Hands a finished run's files to the person, from this origin's storage, without fetching GitHub again.
+document.getElementById('save').onclick = async () => {
+  const repo = document.getElementById('repo').value.trim().split('/')[1].toLowerCase();
+  try {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import')).getDirectoryHandle(repo);
+    for (const name of ['records.jsonl', 'requests.tsv']) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await (await dir.getFileHandle(name)).getFile());
+      a.download = repo + '-' + name; a.click();
+    }
+  } catch { log('No finished import of ' + repo + ' is held here yet.'); }
 };
 </script>
 </body>
