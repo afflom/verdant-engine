@@ -2,9 +2,10 @@
 // ?capsule=<kappa>&branch=<ref>&path=<file>. Its service worker answers every request under
 // ./tree/<commit>/ from this page's open history, read through the engine's commit module, so the
 // page's own module imports resolve inside the same tree, on this origin, with its OPFS; and every
-// request under ./capsule/<kappa>/<commit or ref>/ from that held history (VE-96).
+// request under ./capsule/<kappa>/<commit or ref>/ from that held history (VE-96), or, for a history
+// not held here, from the sliced service part whose slice names that capsule and commit (VE-97).
 import { createForge, loadForgeWasm } from "../forge.mjs";
-import { capsuleAt, viewRead } from "./view-read.mjs";
+import { capsuleAt, gitBlobId, mediaType, sliceAt, viewRead } from "./view-read.mjs";
 
 const log = document.getElementById("log");
 const q = new URLSearchParams(location.search);
@@ -28,6 +29,26 @@ try {
     }
     return held.get(kappa);
   };
+  // The sliced service parts on this origin (site/<part>/source.json), each read once (VE-97).
+  const slices = ["import", "prover"].map((part) => ({
+    part,
+    slice: fetch(new URL(`../../${part}/source.json`, location.href))
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+  }));
+  const fromSlice = async (kappa, rest) => {
+    for (const { part, slice } of slices) {
+      const at = sliceAt(await slice, kappa, rest);
+      if (!at) continue;
+      if (at.status !== 200) return at;
+      const r = await fetch(new URL(`../../${part}/${at.path}`, location.href));
+      if (!r.ok) return { status: 404, error: `${part}/${at.path} is not served here (${r.status})` };
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if ((await gitBlobId(bytes)) !== at.blob) return { status: 502, error: `${part}/${at.path} is not the blob its slice names` };
+      return { status: 200, type: mediaType(at.path), bytes };
+    }
+    return null;
+  };
   const answer = async (d) => {
     if (d.capsule === undefined) return viewRead(forge, tree.commit, d.commit, d.path);
     if (!/^[0-9a-f]{64}$/.test(d.capsule)) return { status: 400, error: "not a capsule kappa" };
@@ -35,6 +56,8 @@ try {
     try {
       other = await forgeOf(d.capsule);
     } catch (err) {
+      const sliced = await fromSlice(d.capsule, d.at);
+      if (sliced) return sliced;
       return { status: 404, error: `capsule ${d.capsule} is not held here: ${err?.message || err}` };
     }
     const at = capsuleAt(await other.refs(d.capsule), d.at);

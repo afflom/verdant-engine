@@ -33,7 +33,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     );
 
     let verified = ch.verify_release_dir(&rel).expect("verify release");
-    assert!(verified.contains("services=7"), "{verified}");
+    assert!(verified.contains("services=8"), "{verified}");
 
     let o = Command::new("node")
         .current_dir(&root)
@@ -44,7 +44,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert!(
         o.status.success()
-            && stdout.contains("services=catalogs,demo,docs,forge,import,starter,studio"),
+            && stdout.contains("services=catalogs,demo,docs,forge,import,prover,starter,studio"),
         "frame could not rebuild the service Prisms: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
     );
@@ -240,16 +240,19 @@ fn keyless_kernel_admission_answers_as_studio_kernel_ve_85() {
     );
 }
 
-/// `VE-93`: the import page is a slice of Verdant Studio's history served as its own Prism.
-#[test]
-fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93() {
+/// Checks `site/<part>` against its slice (`verdant/service-slice/1`): every file is the blob of
+/// `from` its `source.json` names, no other file is there, and the service Prism a release packs
+/// carries each one byte for byte.
+fn check_service_slice(part: &str, from: &str) {
+    use verdant_core::network::{ReedSolomonStitchCodec, StitchRsShard};
+    use verdant_core::operator::SLICED_SERVICE_PARTS;
     use verdant_core::vcs_git::{git_object_id, GitObjectKind};
     let root = super::repo_root();
-    let dir = root.join("site/import");
+    let dir = root.join("site").join(part);
     let slice: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("source.json")).unwrap()).unwrap();
     assert_eq!(slice["spec"], "verdant/service-slice/1");
-    assert_eq!(slice["from"], "stitch://verdant/studio");
+    assert_eq!(slice["from"], from);
     assert_eq!(slice["capsuleKappa"].as_str().map(str::len), Some(64));
     assert_eq!(slice["commit"].as_str().map(str::len), Some(40));
     let mut named = std::collections::BTreeSet::new();
@@ -260,7 +263,7 @@ fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93(
         assert_eq!(
             f["blob"].as_str(),
             Some(blob.as_str()),
-            "{path} is not the blob its slice names"
+            "{part}/{path} is not the blob its slice names"
         );
         named.insert(path.to_string());
     }
@@ -285,14 +288,13 @@ fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93(
     }
     assert_eq!(
         held, named,
-        "site/import holds a file its slice does not name"
+        "site/{part} holds a file its slice does not name"
     );
-    assert!(SERVICE_PRISM_PARTS.contains(&"import"));
+    assert!(SERVICE_PRISM_PARTS.contains(&part));
+    assert!(SLICED_SERVICE_PARTS.contains(&part));
 
-    // The import Prism a release packs carries each sliced file byte for byte.
-    use verdant_core::network::{ReedSolomonStitchCodec, StitchRsShard};
     let ch = VerdantOperatorChannel::new("sunspire-regatta").expect("operator channel");
-    let rel = std::env::temp_dir().join(format!("verdant-ve93-{}", std::process::id()));
+    let rel = std::env::temp_dir().join(format!("verdant-slice-{part}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&rel);
     let pin = ch
         .pack_repo_release_capsule(&root, "2.22.4", 38, &rel, vec![], "stitch://verdant/studio")
@@ -301,10 +303,10 @@ fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93(
     let kernel = VerdantReleaseCapsule::verify_and_unpack(&holo).expect("kernel capsule");
     let pins: serde_json::Value =
         serde_json::from_slice(&kernel.payloads[SERVICE_PINS_PATH]).expect("service pins");
-    let import = &pins["import"];
-    assert_eq!(import["name"], "stitch://verdant/import");
-    let k = import["dataShardsK"].as_u64().unwrap() as usize;
-    let parity: Vec<StitchRsShard> = import["shardFiles"].as_array().unwrap()[k..]
+    let service_pin = &pins[part];
+    assert_eq!(service_pin["name"], format!("stitch://verdant/{part}"));
+    let k = service_pin["dataShardsK"].as_u64().unwrap() as usize;
+    let parity: Vec<StitchRsShard> = service_pin["shardFiles"].as_array().unwrap()[k..]
         .iter()
         .map(|f| {
             let raw = std::fs::read(rel.join("shards").join(f.as_str().unwrap())).unwrap();
@@ -312,11 +314,11 @@ fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93(
         })
         .collect();
     let service = VerdantReleaseCapsule::verify_and_unpack(
-        &ReedSolomonStitchCodec::recover_k_of_n(&parity).expect("recover import"),
+        &ReedSolomonStitchCodec::recover_k_of_n(&parity).expect("recover service"),
     )
-    .expect("import capsule");
+    .expect("service capsule");
     for f in slice["files"].as_array().unwrap() {
-        let path = format!("import/{}", f["path"].as_str().unwrap());
+        let path = format!("{part}/{}", f["path"].as_str().unwrap());
         let bytes = service
             .payloads
             .get(&path)
@@ -324,8 +326,58 @@ fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93(
         assert_eq!(
             Some(git_object_id(GitObjectKind::Blob, bytes).as_str()),
             f["blob"].as_str(),
-            "the import Prism does not carry {path} byte for byte"
+            "the {part} Prism does not carry {path} byte for byte"
         );
     }
     let _ = std::fs::remove_dir_all(&rel);
+}
+
+/// `VE-93`: the import page is a slice of Verdant Studio's history served as its own Prism.
+#[test]
+fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93() {
+    check_service_slice("import", "stitch://verdant/studio");
+}
+
+/// `VE-97`: the prism-code closure Studio's gate loads is a slice of prismpm served as its own Prism.
+#[test]
+fn the_gate_prover_is_a_slice_of_prismpm_served_as_its_own_prism_ve_97() {
+    check_service_slice("prover", "stitch://verdant/prismpm");
+    let slice: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(super::repo_root().join("site/prover/source.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(slice["prefix"], "sdk/npm/prism-code/");
+    let paths: Vec<&str> = slice["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["path"].as_str().unwrap())
+        .collect();
+    for needed in [
+        "src/journey/toolchain.mjs",
+        "src/journey/prove-core.mjs",
+        "src/journey/build-core.mjs",
+        "src/journey/guest/evaluator.wasm",
+    ] {
+        assert!(paths.contains(&needed), "the prover slice lacks {needed}");
+    }
+    assert_eq!(
+        paths
+            .iter()
+            .filter(|p| p.starts_with("wasm/pinned/"))
+            .count(),
+        1 + 1 + 1 + 1,
+        "the prover slice carries LexLean, Lean's loader, kernel and library"
+    );
+    let o = Command::new("node")
+        .current_dir(super::repo_root())
+        .arg("crates/conformance/tests/engine/check-prover-slice.mjs")
+        .output()
+        .expect("run check-prover-slice.mjs");
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        o.status.success() && stdout.contains("prover-slice: VERIFIED files="),
+        "the view does not answer the gate's capsule paths from the slice: stdout={stdout} stderr={}",
+        String::from_utf8_lossy(&o.stderr)
+    );
 }

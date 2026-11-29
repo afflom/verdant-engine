@@ -40,3 +40,29 @@ export function capsuleAt(refs, rest) {
   if (!best) return { status: 404, error: "no ref of this history starts the path" };
   return { status: 200, commit: refs[best.name], path: parts.slice(best.n).join("/") };
 }
+
+// A sliced service part (VE-97, verdant/service-slice/1) answers ./capsule/<kappa>/<commit>/<path>
+// for a history this origin does not hold: only the slice's own capsule and commit, only a path under
+// its prefix, and only a file the slice names. Returns that file's path inside the part and its blob id.
+export function sliceAt(slice, kappa, rest) {
+  if (slice?.spec !== "verdant/service-slice/1" || slice.capsuleKappa !== kappa) return null;
+  const parts = String(rest || "").split("/");
+  if (parts[0] !== slice.commit) return null;
+  const inner = parts.slice(1).join("/");
+  const prefix = slice.prefix || "";
+  if (!inner.startsWith(prefix)) return { status: 404, error: `${inner} is not under the slice's ${prefix}` };
+  const path = inner.slice(prefix.length);
+  const file = (slice.files || []).find((f) => f.path === path);
+  if (!file) return { status: 404, error: `${path} is not a file the slice names` };
+  return { status: 200, path, blob: file.blob };
+}
+
+// A Git blob id: SHA-1 of "blob <length>\0" and the bytes (gitformat-loose(5)).
+export async function gitBlobId(bytes) {
+  const head = new TextEncoder().encode(`blob ${bytes.length}\0`);
+  const all = new Uint8Array(head.length + bytes.length);
+  all.set(head);
+  all.set(bytes, head.length);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", all));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}

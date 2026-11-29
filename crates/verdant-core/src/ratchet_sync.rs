@@ -281,7 +281,13 @@ pub fn measure_live_ratchet_metrics(
     );
     let mut max_js_file_lines = 0usize;
     for (rel, bytes) in &js_files {
-        if rel.starts_with("site/vendor/") || rel.starts_with("site/crates/") {
+        // A sliced service part is another history's blobs, not JS Verdant writes (`VE-97`).
+        if rel.starts_with("site/vendor/")
+            || rel.starts_with("site/crates/")
+            || rel
+                .strip_prefix("site/")
+                .is_some_and(crate::operator::in_sliced_part)
+        {
             continue;
         }
         if let Ok(text) = std::str::from_utf8(bytes) {

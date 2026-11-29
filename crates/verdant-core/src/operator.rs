@@ -1030,5 +1030,6 @@ mod operator_services;
 pub use operator_services::kernel_ceiling_refusal;
 #[cfg(not(target_arch = "wasm32"))]
 pub use operator_services::{
-    missing_kernel_inputs, ServicePrismPin, SERVICE_PINS_PATH, SERVICE_PRISM_PARTS,
+    in_sliced_part, missing_kernel_inputs, ServicePrismPin, SERVICE_PINS_PATH, SERVICE_PRISM_PARTS,
+    SLICED_SERVICE_PARTS,
 };

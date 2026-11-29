@@ -1,0 +1,293 @@
+{
+  "spec": "verdant/service-slice/1",
+  "from": "stitch://verdant/prismpm",
+  "capsuleKappa": "f4dcbade5e77a21532188a22bc2f6aece4fbb1a454f152f8cce77d0597f70afc",
+  "commit": "93a572d84fa4079bc612e9bed6dc38c4b3c34909",
+  "prefix": "sdk/npm/prism-code/",
+  "files": [
+    {
+      "path": "src/archive.mjs",
+      "blob": "49c6306ede082c89b7556ffba783ee61aa16cbaf"
+    },
+    {
+      "path": "src/attestations.mjs",
+      "blob": "fd580d2adcdd9d32a308b80379dbed131782d199"
+    },
+    {
+      "path": "src/blake3.mjs",
+      "blob": "e06d6dd1655369c3b65f6fda3d12018f7b94245b"
+    },
+    {
+      "path": "src/canonical/index.js",
+      "blob": "31f0081dd93a583c9c85c816e1101b60c22941a2"
+    },
+    {
+      "path": "src/capabilities.mjs",
+      "blob": "93d21fbf00ebd6c70bd79d680d13aa1fc861b399"
+    },
+    {
+      "path": "src/closure.mjs",
+      "blob": "ab11650279e7d9e72ffb742b7cffa05333968267"
+    },
+    {
+      "path": "src/containers.mjs",
+      "blob": "e1260e0c8df478234bb95dad767323499b7de2bf"
+    },
+    {
+      "path": "src/contract-rules.mjs",
+      "blob": "9a88527d226aa05d8fd5ac058b22cc95f248a97d"
+    },
+    {
+      "path": "src/core.mjs",
+      "blob": "4f1eee77e6b423ce1f74a6b8556d798aae7c6b33"
+    },
+    {
+      "path": "src/design/adopt.mjs",
+      "blob": "fe1539891c26b41587d0c140f0db76389f96a290"
+    },
+    {
+      "path": "src/design/adopted.mjs",
+      "blob": "ac3e320fb2739f5f39cc86a229265a800a013b73"
+    },
+    {
+      "path": "src/design/catalogue.mjs",
+      "blob": "6b8419412fd0bb41b50baf7b2ccb97c3544e0989"
+    },
+    {
+      "path": "src/design/compile.mjs",
+      "blob": "3fd9f43b09b44efec9f50c98c25a70e786d1b798"
+    },
+    {
+      "path": "src/design/icons.mjs",
+      "blob": "66088a06ebdb1a481590f7235cf8e42a2c87ed6c"
+    },
+    {
+      "path": "src/design/runtime.mjs",
+      "blob": "1d4a29b7f3d27e247f1bf8aa843e0fa5bd293d54"
+    },
+    {
+      "path": "src/design/shadcn.mjs",
+      "blob": "2608d008d8dd1a5f56d053c3b0b0efdc6c367f86"
+    },
+    {
+      "path": "src/design/system.mjs",
+      "blob": "87a56aea435c2b0e67d504d01a477a9a4ae6fd4e"
+    },
+    {
+      "path": "src/design/tokens.mjs",
+      "blob": "04943700054a0944ce7ff9f57b0ff01bc3978fd7"
+    },
+    {
+      "path": "src/design/utilities.mjs",
+      "blob": "bdd06fadb1c43988dc57910725878d57adbef49c"
+    },
+    {
+      "path": "src/errors-namespace.mjs",
+      "blob": "8830df387ec8f88f36d1e08110783708a1e640d6"
+    },
+    {
+      "path": "src/errors.mjs",
+      "blob": "14bbc138c012727f60cc001a4c5b72bdcf865e51"
+    },
+    {
+      "path": "src/index.mjs",
+      "blob": "47c5b6a1d944483c692032f86d764170d29e30a0"
+    },
+    {
+      "path": "src/inspect.mjs",
+      "blob": "e827ca0ed721de61050dc7d3b0962bebae6d96b5"
+    },
+    {
+      "path": "src/journey/app-view.mjs",
+      "blob": "639e454b35000f93ac6187a88b9ec6b1265d6338"
+    },
+    {
+      "path": "src/journey/build-core.mjs",
+      "blob": "61bf1bcc88ca163eb8de6d79e8dfd37676f05367"
+    },
+    {
+      "path": "src/journey/canonical-rules.mjs",
+      "blob": "4c1093ff0d96ca96c90abdb4997b72da8cb8eabb"
+    },
+    {
+      "path": "src/journey/frontend.mjs",
+      "blob": "ba256aa5c4bd091835f5e7dc436d87442336e43d"
+    },
+    {
+      "path": "src/journey/guest/evaluator.wasm",
+      "blob": "70953d3dd4bf0354ab876b2ed3b4b89a82582a64"
+    },
+    {
+      "path": "src/journey/kappa-opfs.mjs",
+      "blob": "c9476c015a29f0bffae5f7c80843d32ab1250c19"
+    },
+    {
+      "path": "src/journey/kappa-rules.mjs",
+      "blob": "9f81bc95e7cbb59394970c4587f7bb853b4df653"
+    },
+    {
+      "path": "src/journey/kernel-image.mjs",
+      "blob": "43027d25277a2e79711fcff167e6518925a5975e"
+    },
+    {
+      "path": "src/journey/lexlean-core.mjs",
+      "blob": "76c3d5c2a0b3c6feea903e2c3815debae0b8445f"
+    },
+    {
+      "path": "src/journey/model-eval.mjs",
+      "blob": "efbca6f068d2abcf1e32fc339c3ffbe150a41601"
+    },
+    {
+      "path": "src/journey/model-guest.mjs",
+      "blob": "39d895ce8fedb6e36cd0da352871b30a1a14f841"
+    },
+    {
+      "path": "src/journey/model-holo.mjs",
+      "blob": "4ddb0e79b51949a3148248e1106d2fda381565cb"
+    },
+    {
+      "path": "src/journey/module-source.mjs",
+      "blob": "045fc6d02ea881a34dfff8844e79db3bd9e2e9a9"
+    },
+    {
+      "path": "src/journey/proof-cache.mjs",
+      "blob": "011cd67a7ab89db012e7648ba66b1a814c0bad72"
+    },
+    {
+      "path": "src/journey/proof-hints.mjs",
+      "blob": "1fb62a6fb2a0aef4c9d2f8d911b816c090f67f80"
+    },
+    {
+      "path": "src/journey/proof-record.mjs",
+      "blob": "65ac8cf97d9edf0ebea815e07eb8033343085f77"
+    },
+    {
+      "path": "src/journey/prove-core.mjs",
+      "blob": "27eab0d84566cb87c51fa7b2aee0d07d81c2b48d"
+    },
+    {
+      "path": "src/journey/text-view.mjs",
+      "blob": "f80c0d4749ca0e1f64f4317fab6f742c0ffca448"
+    },
+    {
+      "path": "src/journey/toolchain.mjs",
+      "blob": "5be2201ea6b59ad82e1739faa11ab03afc39541f"
+    },
+    {
+      "path": "src/journey/wasi-memory.mjs",
+      "blob": "7b4ae754372022af34dd49f90b848b91f510608e"
+    },
+    {
+      "path": "src/lock.mjs",
+      "blob": "9ba4dac595ac48240101bb99c5cd1958a893906f"
+    },
+    {
+      "path": "src/manifest.mjs",
+      "blob": "dcd5fb03e4e506e4f347fec3f10f19fdc8ea56b6"
+    },
+    {
+      "path": "src/middleware.mjs",
+      "blob": "3192cdd157bd22ce2e357ed5d3ce2a4cdf3824cb"
+    },
+    {
+      "path": "src/networks.mjs",
+      "blob": "bf3748b7cd2272818ea822c1bbbca5978686b5dc"
+    },
+    {
+      "path": "src/provenance.mjs",
+      "blob": "ecba9f52bc16a4a3fcf30a9d7c7d2b04245b3331"
+    },
+    {
+      "path": "src/replay.mjs",
+      "blob": "f366c7612b5c91ffc789d6b3897862d68e092e8f"
+    },
+    {
+      "path": "src/session.mjs",
+      "blob": "eb68d575764540afd47496ae361d3fb73a09fe74"
+    },
+    {
+      "path": "src/sha256.mjs",
+      "blob": "a62bcd7dad4a5fdb9232d06c26ed1841174d24f3"
+    },
+    {
+      "path": "src/system.mjs",
+      "blob": "3286c467189a2c02885f621dc10f9733f2452333"
+    },
+    {
+      "path": "src/toml.mjs",
+      "blob": "b3a46a98f1385933b6ad60655bfc555cae27e604"
+    },
+    {
+      "path": "src/tracing.mjs",
+      "blob": "2196f62f91b02950b59692cdfdbfc5f508015f17"
+    },
+    {
+      "path": "src/uorc.mjs",
+      "blob": "7ee6190b26161f8b0d33df9cce5ce8e50e5f6566"
+    },
+    {
+      "path": "src/vendor/kernel-path/declarations.mjs",
+      "blob": "c3fa967c731c297a6d0ce6f64f770f11c024b710"
+    },
+    {
+      "path": "src/vendor/kernel-path/emit.mjs",
+      "blob": "184becc9afec96e4e0f8dedc70a850104c047aff"
+    },
+    {
+      "path": "src/vendor/kernel-path/lower.mjs",
+      "blob": "fb747ffc8ceb0be71ebb7a19575fd332c9059a3b"
+    },
+    {
+      "path": "src/vendor/kernel-path/plan.mjs",
+      "blob": "89b913d397c970a73c028685c01bbc061e1c9edc"
+    },
+    {
+      "path": "src/vendor/spec/assurance-levels.mjs",
+      "blob": "4e437c5a3f0d75d997b48d342d5f2d64d22cf1a9"
+    },
+    {
+      "path": "src/vendor/spec/constants.mjs",
+      "blob": "2f36e79dd3ce515b7a3bd441cb95c12b7d6e70da"
+    },
+    {
+      "path": "src/vendor/verify.mjs",
+      "blob": "c95021f02b35aad4b8ab2267b391ee7b80530658"
+    },
+    {
+      "path": "src/verify-namespace.mjs",
+      "blob": "f78ca07670f283de484d2e1bfb51c0d9c3d3e3b9"
+    },
+    {
+      "path": "src/verify.mjs",
+      "blob": "73a4a35cbdc0f4792cae075c91ba3027667990df"
+    },
+    {
+      "path": "src/version.mjs",
+      "blob": "707f06a1c64f5147688760c6e0a2d00c85192497"
+    },
+    {
+      "path": "src/view.mjs",
+      "blob": "e96a7711892293d5439baca2cc329d5e93b03806"
+    },
+    {
+      "path": "src/volumes.mjs",
+      "blob": "296b4fb8454c9384dad9c5a6d0004c9237556e4f"
+    },
+    {
+      "path": "wasm/pinned/2f/254140590074724ca1a8033080e0ae0834a018e06481ad7ccf7de9b80f175a",
+      "blob": "2166f3caad3d458569471b1813f82da2bb82af60"
+    },
+    {
+      "path": "wasm/pinned/4f/302c18e02a46b0d015c57bd389a0754b301ec876aa7a637f786c4562274ecb",
+      "blob": "5055c16828e3996885a2c23b38975ca6fb976f8e"
+    },
+    {
+      "path": "wasm/pinned/ec/13d669b62c9a0223a937e04c3df18235fa67878ca53ba926f75904fe9c4610",
+      "blob": "5f7de214aeb8cc48aa7fa9410611c2b6aa0d726a"
+    },
+    {
+      "path": "wasm/pinned/f5/502e3d8e4fd563f8bd352b427883149abd5dca0e6c47002fe686a5ddeae995",
+      "blob": "eec5bf7c6166c227dc424aa9c8bad5543bab398c"
+    }
+  ]
+}

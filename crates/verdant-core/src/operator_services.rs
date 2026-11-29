@@ -11,10 +11,23 @@ use super::*;
 /// `starter/` is the Browser 3D Starter the frame routes (`stitch://verdant/starter`); it is a
 /// service like the others, so the kernel carries its pin and not its files (`VE-91`). `import/` is
 /// the repository import page, a slice of Verdant Studio's forge served as its own small Prism so a
-/// browser fetches only that page and its adapter (`site/import/source.json`, `VE-93`).
+/// browser fetches only that page and its adapter (`site/import/source.json`, `VE-93`). `prover/` is
+/// the prism-code closure Verdant Studio's gate loads (its browser prover, Lean's kernel and
+/// library, LexLean and the evaluator guest), a slice of `stitch://verdant/prismpm` (`VE-97`).
 pub const SERVICE_PRISM_PARTS: &[&str] = &[
-    "studio", "catalogs", "demo", "docs", "forge", "starter", "import",
+    "studio", "catalogs", "demo", "docs", "forge", "starter", "import", "prover",
 ];
+
+/// Service parts that are slices of another Verdant-hosted history (`<part>/source.json`,
+/// `verdant/service-slice/1`): each file is that history's Git blob, carried byte for byte.
+pub const SLICED_SERVICE_PARTS: &[&str] = &["import", "prover"];
+
+/// Whether `rel`, a path in the site tree, lies in a sliced service part.
+pub fn in_sliced_part(rel: &str) -> bool {
+    SLICED_SERVICE_PARTS
+        .iter()
+        .any(|part| rel.strip_prefix(part).is_some_and(|r| r.starts_with('/')))
+}
 
 /// Kernel-capsule path of the service pins, keyed by part.
 pub const SERVICE_PINS_PATH: &str = "generated/service-pins.json";
