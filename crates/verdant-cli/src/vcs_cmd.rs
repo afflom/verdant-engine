@@ -10,7 +10,8 @@ const FORTY_FIVE_MIB_UNITS: usize = (TEN_BITS - 1) * (TEN_BITS / (1 + 1));
 
 const VCS_USAGE: &str = "verdant vcs git-host --pack <history.pack> --refs <for-each-ref.txt> --head <refname> --name stitch://verdant/<name> --out <dir> [--max-shard-bytes <n>] [--relay <url>]... [--mirror <url>]...\n\
 verdant vcs git-fetch --pin <pin.json> --shards <dir> --git-dir <bare.git>\n\
-verdant vcs git-extract --pin <pin.json> --shards <dir> --commit <id> [--path <prefix>] --out <dir>";
+verdant vcs git-extract --pin <pin.json> --shards <dir> --commit <id> [--path <prefix>] --out <dir>\n\
+verdant vcs git-write --pin <pin.json> --shards <dir> --branch refs/heads/<name> [--put <path>=<file>]... [--delete <path>]... --message <text> --author '<name> <<address>>' --time <unix seconds> --out <dir>";
 
 fn io_err(path: &std::path::Path, e: &std::io::Error) -> CliCommandError {
     CliCommandError::IoFailure {
@@ -31,12 +32,23 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
     let mut opts: BTreeMap<String, String> = BTreeMap::new();
     let mut relays = Vec::new();
     let mut mirrors = Vec::new();
+    let mut changes: Vec<(String, Option<std::path::PathBuf>)> = Vec::new();
     let mut i = two;
     while i + 1 < args.len() {
         if args[i] == "--relay" {
             relays.push(args[i + 1].trim_end_matches('/').to_string());
         } else if args[i] == "--mirror" {
             mirrors.push(args[i + 1].clone());
+        } else if args[i] == "--put" {
+            let (path, file) =
+                args[i + 1]
+                    .split_once('=')
+                    .ok_or_else(|| CliCommandError::InvalidUsage {
+                        usage: VCS_USAGE.to_string(),
+                    })?;
+            changes.push((path.to_string(), Some(std::path::PathBuf::from(file))));
+        } else if args[i] == "--delete" {
+            changes.push((args[i + 1].clone(), None));
         } else {
             opts.insert(
                 args[i].trim_start_matches("--").to_string(),
@@ -111,6 +123,55 @@ pub(crate) fn run_vcs_command(args: &[String]) -> Result<String, CliCommandError
             Ok(format!(
                 "GIT TREE EXTRACTED: name={} capsule={} commit={commit} path={path} files={n} out={}",
                 pin.name, pin.capsule_kappa, out.display()
+            ))
+        }
+        Some("git-write") => {
+            let out = std::path::PathBuf::from(need("out")?);
+            let branch = need("branch")?;
+            let seconds: u64 =
+                need("time")?
+                    .parse()
+                    .map_err(|_| CliCommandError::InvalidUsage {
+                        usage: VCS_USAGE.to_string(),
+                    })?;
+            let mut files = Vec::with_capacity(changes.len());
+            for (path, file) in &changes {
+                let bytes = match file {
+                    Some(f) => Some(std::fs::read(f).map_err(|e| io_err(f, &e))?),
+                    None => None,
+                };
+                files.push((path.clone(), bytes));
+            }
+            let (old, _, h) = recover(&need("pin")?, &need("shards")?, "vcs git-write")?;
+            let (next, commit) = h
+                .commit_changes(
+                    &branch,
+                    &files,
+                    &need("message")?,
+                    &need("author")?,
+                    seconds,
+                )
+                .map_err(|e| rejected("vcs git-write", e))?;
+            let (shards, mut pin) = next
+                .host(
+                    &old.name,
+                    old.data_shards_k,
+                    old.total_shards_n,
+                    old.stitch_relays.clone(),
+                )
+                .map_err(|e| rejected("vcs git-write", e))?;
+            pin.mirrors = old.mirrors;
+            std::fs::create_dir_all(&out).map_err(|e| io_err(&out, &e))?;
+            for s in &shards {
+                let p = out.join(format!("shard-{}.stch", s.index));
+                std::fs::write(&p, s.to_binary_stch2()).map_err(|e| io_err(&p, &e))?;
+            }
+            let pin_p = out.join("pin.json");
+            let json = pin.to_json().map_err(|e| rejected("vcs git-write", e))?;
+            std::fs::write(&pin_p, json + "\n").map_err(|e| io_err(&pin_p, &e))?;
+            Ok(format!(
+                "GIT HISTORY WRITTEN: name={} branch={branch} commit={commit} parent_capsule={} capsule={} files={}",
+                pin.name, old.capsule_kappa, pin.capsule_kappa, files.len()
             ))
         }
         _ => Err(CliCommandError::InvalidUsage {

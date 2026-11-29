@@ -2,19 +2,19 @@
   "spec": "verdant/frame-pin/1",
   "releaseVersion": "2.22.4",
   "releaseEpoch": 38,
-  "releaseKappaHex": "e9fdecf241e470a9d753e225a2f8f9f0fe42f41ad57e347ec0b3b3bab77aa409",
+  "releaseKappaHex": "059eccec581588f65c44f7327b7e318e8b8d7615dddfb8b4ea01bb47a214c408",
   "prevKappaHex": "genesis",
   "vcsCommitKappa": "e9ec12d72ea072726ee5876ccd4a4160f50e5a98a580f35f19406399cb368387",
-  "immutabilitySealSha256": "eb3f708e8ac8d32a912e23d3ee75d47d4e7b787140d34a127dafae50ea8d9527",
+  "immutabilitySealSha256": "b2db678444d059bdbb1b3df96ab0cd3f63c9064bdf6fc71f6167297aaa3a9781",
   "defaultStitchUri": "stitch://verdant/studio",
   "dataShardsK": 4,
   "totalShardsN": 8,
-  "capsuleByteLen": 817186,
+  "capsuleByteLen": 817200,
   "pointer": {
     "stitchUri": "stitch://verdant/studio",
     "releaseEpoch": 38,
     "prevKappaHex": "genesis",
-    "targetKappaHex": "e9fdecf241e470a9d753e225a2f8f9f0fe42f41ad57e347ec0b3b3bab77aa409",
+    "targetKappaHex": "059eccec581588f65c44f7327b7e318e8b8d7615dddfb8b4ea01bb47a214c408",
     "minQuorum": 0,
     "quorumSignatures": {}
   },
@@ -24,16 +24,16 @@
     "https://raw.githubusercontent.com/afflom/verdant-engine/stitch-mirror/v2.22.4/shards"
   ],
   "kernel": {
-    "kappa": "e9fdecf241e470a9d753e225a2f8f9f0fe42f41ad57e347ec0b3b3bab77aa409",
-    "genesisKappa": "e9fdecf241e470a9d753e225a2f8f9f0fe42f41ad57e347ec0b3b3bab77aa409",
+    "kappa": "059eccec581588f65c44f7327b7e318e8b8d7615dddfb8b4ea01bb47a214c408",
+    "genesisKappa": "059eccec581588f65c44f7327b7e318e8b8d7615dddfb8b4ea01bb47a214c408",
     "parent": null,
     "verification": {
-      "verifier": "e9fdecf241e470a9d753e225a2f8f9f0fe42f41ad57e347ec0b3b3bab77aa409",
+      "verifier": "059eccec581588f65c44f7327b7e318e8b8d7615dddfb8b4ea01bb47a214c408",
       "verdict": "passed",
       "checks": [
         {
           "name": "immutability-seal",
-          "kappa": "eb3f708e8ac8d32a912e23d3ee75d47d4e7b787140d34a127dafae50ea8d9527",
+          "kappa": "b2db678444d059bdbb1b3df96ab0cd3f63c9064bdf6fc71f6167297aaa3a9781",
           "verdict": "passed"
         }
       ]

@@ -9,14 +9,14 @@
   "totalCount": 6,
   "passRatePermille": 1000,
   "liftedCoverage": {
-    "rustModules": 106,
-    "verificationTestModules": 28,
+    "rustModules": 107,
+    "verificationTestModules": 29,
     "lexleanModules": 72,
     "featureSuiteModules": 3,
     "modelGovernanceModules": 17,
     "automationScriptModules": 22,
     "viewpointModules": 9,
-    "totalLiftedModules": 257,
+    "totalLiftedModules": 259,
     "allCategoriesLifted": true
   },
   "checks": [
@@ -33,7 +33,7 @@
       "owningManagerId": "mgr-observer-executive",
       "category": "in-process",
       "passed": true,
-      "durationMs": 5,
+      "durationMs": 11,
       "detail": "valid=true entries=16 violations=0"
     },
     {
@@ -41,7 +41,7 @@
       "owningManagerId": "mgr-change-release",
       "category": "in-process",
       "passed": true,
-      "durationMs": 0,
+      "durationMs": 1,
       "detail": "30379 B <= 30720 B"
     },
     {
@@ -57,7 +57,7 @@
       "owningManagerId": "mgr-knowledge-provenance",
       "category": "in-process",
       "passed": true,
-      "durationMs": 0,
+      "durationMs": 1,
       "detail": "fidelity_open=0 frontier_valid=true"
     },
     {
@@ -66,8 +66,8 @@
       "category": "in-process",
       "passed": true,
       "durationMs": 0,
-      "detail": "total=257 (rust=106, test=28, lex=72, feature=3, model=17, script=22, view=9)"
+      "detail": "total=259 (rust=107, test=29, lex=72, feature=3, model=17, script=22, view=9)"
     }
   ],
-  "reportKappaHex": "7dd07d0fbe556722eb90f78daa2a135b6ded06b492e80a844c00cb9d6e12d6e9"
+  "reportKappaHex": "2cb745ffd30d113219da5feb2771f4c4d494a8895d7d6fd380942754efa4da85"
 }

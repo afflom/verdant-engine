@@ -22,4 +22,5 @@ mod governance;
 mod kernel_prism;
 mod tensor_primitives;
 mod vcs_git;
+mod vcs_git_write;
 mod world;

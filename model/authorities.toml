@@ -158,4 +158,4 @@ citation = "Git 2.43.0 Documentation: gitformat-loose(5), gitformat-pack(5), git
 artifact = "catalogs/git/git-object-format.json"
 checksum = "fa40efbea125cd38136f6bcc1bdc7e5b213fe97eae01baddb388f35b50e37d1b"
 statement = "A Git object id is the SHA-1 of its type, decimal size, NUL and payload; commits name one tree and zero or more parents; a version 2 pack carries whole and delta entries under a SHA-1 trailer, and its version 2 index maps sorted ids to CRC-32s and offsets."
-realized_by = ["VE-82", "VE-83"]
+realized_by = ["VE-82", "VE-83", "VE-87"]

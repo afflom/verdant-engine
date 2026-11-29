@@ -1,0 +1,186 @@
+//! `VE-87`: a change is committed on a Verdant-hosted Git history inside Verdant, and Git agrees
+//! with every object it wrote (`AUTH-GIT-OBJECT-FORMAT`).
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use verdant_core::vcs_git::VerdantGitHistory;
+
+fn git(dir: &Path, args: &[&str]) -> Vec<u8> {
+    let o = Command::new("git")
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .expect("git runs");
+    assert!(
+        o.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    o.stdout
+}
+
+fn text(dir: &Path, args: &[&str]) -> String {
+    String::from_utf8(git(dir, args))
+        .unwrap()
+        .trim()
+        .to_string()
+}
+
+fn scratch(tag: &str) -> PathBuf {
+    let p = std::env::temp_dir().join(format!("ve87-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&p);
+    std::fs::create_dir_all(&p).expect("scratch dir");
+    p
+}
+
+#[test]
+fn a_change_is_committed_on_a_hosted_history_inside_verdant_ve_87() {
+    let src = scratch("src");
+    git(&src, &["init", "-q", "-b", "main"]);
+    git(&src, &["config", "user.email", "ve87@example.org"]);
+    git(&src, &["config", "user.name", "VE-87"]);
+    let big: String = (0..400).map(|i| format!("row {i}\n")).collect();
+    std::fs::create_dir_all(src.join("a/b")).unwrap();
+    std::fs::create_dir_all(src.join("gone")).unwrap();
+    std::fs::write(src.join("a/b/big.txt"), &big).unwrap();
+    std::fs::write(src.join("a/run.sh"), "echo one\n").unwrap();
+    std::fs::write(src.join("gone/only.txt"), "only\n").unwrap();
+    std::fs::write(src.join("a.txt"), "sorted before the a/ tree\n").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(src.join("a/run.sh"), std::fs::Permissions::from_mode(0o755))
+            .unwrap();
+    }
+    git(&src, &["add", "."]);
+    git(&src, &["commit", "-qm", "one"]);
+    std::fs::write(src.join("a/b/big.txt"), format!("{big}two\n")).unwrap();
+    git(&src, &["commit", "-qam", "two"]);
+    git(&src, &["tag", "v1"]);
+
+    let refs = text(
+        &src,
+        &[
+            "for-each-ref",
+            "--format=%(objectname) %(refname)",
+            "refs/heads",
+            "refs/tags",
+        ],
+    );
+    let ids: String = text(&src, &["rev-list", "--objects", "--all"])
+        .lines()
+        .map(|l| format!("{}\n", l.split(' ').next().unwrap()))
+        .collect();
+    let mut po = Command::new("git")
+        .current_dir(&src)
+        .args(["pack-objects", "--stdout", "--delta-base-offset", "-q"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    po.stdin.take().unwrap().write_all(ids.as_bytes()).unwrap();
+    let pack = po.wait_with_output().unwrap().stdout;
+    let (history, _) = VerdantGitHistory::import(pack, &refs, "refs/heads/main").expect("import");
+    let before = history.refs["refs/heads/main"].clone();
+
+    // Put a new nested file, change an executable file (its mode is kept), and remove the only file
+    // of a directory (the directory goes).
+    let changes = vec![
+        ("a/c/new.txt".to_string(), Some(b"new\n".to_vec())),
+        ("a/run.sh".to_string(), Some(b"echo two\n".to_vec())),
+        ("gone/only.txt".to_string(), None),
+    ];
+    let who = "Verdant Observer <stitch://verdant/observer>";
+    let (next, commit) = history
+        .commit_changes(
+            "refs/heads/main",
+            &changes,
+            "Three changes\n",
+            who,
+            1_764_374_400,
+        )
+        .expect("commit");
+    assert_eq!(next.refs["refs/heads/main"], commit);
+    assert_eq!(next.refs["refs/tags/v1"], history.refs["refs/tags/v1"]);
+
+    // The hosted result recovers from parity shards alone.
+    let (shards, pin) = next
+        .host("stitch://verdant/ve87-sample", 4, 8, vec![])
+        .expect("host");
+    let back = VerdantGitHistory::recover(&shards[4..], &pin).expect("recover");
+    assert_eq!(back, next);
+
+    // Git accepts every object, and making the same change with Git gives the same tree.
+    let bare = scratch("bare");
+    back.write_bare_repository(&bare).expect("export");
+    git(&bare, &["fsck", "--full", "--strict"]);
+    assert_eq!(text(&bare, &["rev-parse", "main^"]), before);
+    assert_eq!(
+        text(&bare, &["log", "-1", "--format=%an <%ae>|%at|%s", "main"]),
+        format!("{who}|1764374400|Three changes")
+    );
+    std::fs::create_dir_all(src.join("a/c")).unwrap();
+    std::fs::write(src.join("a/c/new.txt"), "new\n").unwrap();
+    std::fs::write(src.join("a/run.sh"), "echo two\n").unwrap();
+    git(&src, &["rm", "-q", "gone/only.txt"]);
+    git(&src, &["add", "."]);
+    assert_eq!(
+        text(&src, &["write-tree"]),
+        text(&bare, &["rev-parse", "main^{tree}"])
+    );
+    assert!(text(&bare, &["ls-tree", "main", "a/run.sh"]).starts_with("100755 "));
+
+    // Refused: a tag or unknown ref, a missing file, an unsafe path, a change to nothing, an identity
+    // that is not `<name> <<address>>`.
+    for (branch, change, who, why) in [
+        ("refs/tags/v1", ("x.txt", Some(&b"x"[..])), who, "a tag"),
+        (
+            "refs/heads/none",
+            ("x.txt", Some(&b"x"[..])),
+            who,
+            "an unknown branch",
+        ),
+        ("refs/heads/main", ("nope.txt", None), who, "a missing file"),
+        (
+            "refs/heads/main",
+            (".git/config", Some(&b"x"[..])),
+            who,
+            "an unsafe path",
+        ),
+        (
+            "refs/heads/main",
+            ("a.txt", Some(&b"sorted before the a/ tree\n"[..])),
+            who,
+            "no change",
+        ),
+        (
+            "refs/heads/main",
+            ("x.txt", Some(&b"x"[..])),
+            "nobody",
+            "a bad identity",
+        ),
+        (
+            "refs/heads/main",
+            ("a/b", Some(&b"x"[..])),
+            who,
+            "a directory",
+        ),
+        (
+            "refs/heads/main",
+            ("a.txt/x", Some(&b"x"[..])),
+            who,
+            "a path through a file",
+        ),
+    ] {
+        let c = vec![(change.0.to_string(), change.1.map(<[u8]>::to_vec))];
+        assert!(
+            history.commit_changes(branch, &c, "m", who, 1).is_err(),
+            "{why} was committed"
+        );
+    }
+
+    for d in [src, bare] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

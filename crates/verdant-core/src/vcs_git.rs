@@ -1044,6 +1044,10 @@ impl VerdantGitHistory {
     }
 }
 
+#[path = "vcs_git_write.rs"]
+mod write;
+pub use write::GitFileChange;
+
 #[cfg(test)]
 #[path = "../tests/unit/vcs_git.rs"]
 mod tests;

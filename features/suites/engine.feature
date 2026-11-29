@@ -929,6 +929,12 @@ Feature: engine
     Then every shard verifies against the pin, both browsers rebuild the capsule to its pinned SHA-256, no message exceeds 16 KiB, a reopened store reloads every shard, and a tampered shard, an unpinned shard and a corrupted peer shard are each refused
     And a third browser holding only a catalog that names the capsule takes the pin and its data shards from a peer, a browser with no catalog takes no pin, and a pin for another capsule and a catalog that names a carrier are each refused
 
+  @VE-87 @build
+  Scenario: A change is committed inside Verdant on a Verdant-hosted Git history
+    Given a Git repository with nested directories, an executable file and a directory holding one file, imported into VerdantVcs
+    When Verdant commits a new nested file, a change to the executable file and the removal of the directory's only file on main, hosts the result 4 of 8 and recovers it from the parity shards alone
+    Then git fsck --strict passes, the commit's parent is the old head and its author is the given identity, Git computes the same tree for the same change, the file mode is kept, the tag is unmoved, and a tag or unknown ref, a missing file, an unsafe path, a path through a file or onto a directory, a change to nothing and a bad identity are each refused
+
   @VE-84 @build
   Scenario: The release capsule is the kernel Prism and each service is a Prism of its own
     Given the distilled Verdant site with its studio, catalogs, demo and docs parts

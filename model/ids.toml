@@ -1010,6 +1010,12 @@ negative = "VE-86"
 statement = "Only the kernel is globally discoverable: a catalog pin (verdant/catalog-pin/1) carries the current kernel as a shared reference and references Prisms by Verdant name and capsule kappa with a shared or private stream visibility, names each once and names no carrier, and its kappa is the reference other catalogs name it by, so sharing any catalog also distributes the kernel (REQ-KERNEL-PRISM, REQ-STREAM-VISIBILITY)"
 
 [[id]]
+id = "VE-87"
+level = "build"
+suite = "engine"
+statement = "A change is committed inside Verdant on a Verdant-hosted Git history: changed files become blobs, every tree on their paths is rewritten in Git's entry order with emptied directories dropped and file modes kept, the commit names the new tree and the branch's current commit as its one parent, the new objects are appended to the pack after every existing entry with its count and SHA-1 trailer rewritten, only the branch moves, and the history is re-pinned; Git accepts every object and computes the same tree, and a tag or unknown ref, a missing file, an unsafe path, a path through a file or onto a directory, a change to nothing and an identity that is not <name> <<address>> are each refused (AUTH-GIT-OBJECT-FORMAT)"
+
+[[id]]
 id = "VTK-65"
 level = "build"
 suite = "engine"
