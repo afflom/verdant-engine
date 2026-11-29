@@ -2,19 +2,19 @@
   "spec": "verdant/frame-pin/1",
   "releaseVersion": "2.22.4",
   "releaseEpoch": 38,
-  "releaseKappaHex": "08f7f4bfbe3d55d8483acca28026035006e8a7b45e60c172cc796d326688762f",
+  "releaseKappaHex": "2e2ef7a7de3f073c6821c6a583e4c85da00199066e2e1b55b9e35da305193bf8",
   "prevKappaHex": "genesis",
-  "vcsCommitKappa": "0f102c88e8e4ee6cfe7f77655dc71892c55dd3bedc5c3634306c4e67c522ecac",
-  "immutabilitySealSha256": "668407602bf7e9d2a987420f08d87e37b6abd5f2bb4b2de01927f2b9d8e57671",
+  "vcsCommitKappa": "91a9c4540705420e8167976e0d574a29a5ecee54c754fc933d5cc253f6808a67",
+  "immutabilitySealSha256": "90394f338fbe6d927c773ffcdf335b51fcc22461dc247e6310563f72d8ebc381",
   "defaultStitchUri": "stitch://verdant/studio",
   "dataShardsK": 4,
   "totalShardsN": 8,
-  "capsuleByteLen": 801471,
+  "capsuleByteLen": 801545,
   "pointer": {
     "stitchUri": "stitch://verdant/studio",
     "releaseEpoch": 38,
     "prevKappaHex": "genesis",
-    "targetKappaHex": "08f7f4bfbe3d55d8483acca28026035006e8a7b45e60c172cc796d326688762f",
+    "targetKappaHex": "2e2ef7a7de3f073c6821c6a583e4c85da00199066e2e1b55b9e35da305193bf8",
     "minQuorum": 0,
     "quorumSignatures": {}
   },
@@ -24,16 +24,16 @@
     "https://raw.githubusercontent.com/afflom/verdant-engine/stitch-mirror/v2.22.4/shards"
   ],
   "kernel": {
-    "kappa": "08f7f4bfbe3d55d8483acca28026035006e8a7b45e60c172cc796d326688762f",
-    "genesisKappa": "08f7f4bfbe3d55d8483acca28026035006e8a7b45e60c172cc796d326688762f",
+    "kappa": "2e2ef7a7de3f073c6821c6a583e4c85da00199066e2e1b55b9e35da305193bf8",
+    "genesisKappa": "2e2ef7a7de3f073c6821c6a583e4c85da00199066e2e1b55b9e35da305193bf8",
     "parent": null,
     "verification": {
-      "verifier": "08f7f4bfbe3d55d8483acca28026035006e8a7b45e60c172cc796d326688762f",
+      "verifier": "2e2ef7a7de3f073c6821c6a583e4c85da00199066e2e1b55b9e35da305193bf8",
       "verdict": "passed",
       "checks": [
         {
           "name": "immutability-seal",
-          "kappa": "668407602bf7e9d2a987420f08d87e37b6abd5f2bb4b2de01927f2b9d8e57671",
+          "kappa": "90394f338fbe6d927c773ffcdf335b51fcc22461dc247e6310563f72d8ebc381",
           "verdict": "passed"
         }
       ]

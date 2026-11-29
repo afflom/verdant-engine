@@ -4,10 +4,10 @@ spec = "verdant/self-host-ratchet-manifest/1"
 generator = "verdant-operator-ratchet-lift"
 version = "2.22.4"
 release_epoch = 38
-source_commit_kappa = "467d8d22a7c8322be3b9970857d11723b3eea059c74161e0aba8e97f9b2ff7cd"
-source_tree_root_sha256 = "38d65e49ee830d24ac01aba83bb02a49895839c1a2a0d1aa19c47e82bde91b7b"
-immutability_seal_root_sha256 = "d4f82e5139d98609ec5cb60fb963e8a61f26b8c39150a3da655ea8b60868e3d9"
-release_capsule_sha256 = "08f7f4bfbe3d55d8483acca28026035006e8a7b45e60c172cc796d326688762f"
+source_commit_kappa = "c79beb4456d8b48c990da6d6a7f5ea0f1cfee7a267560e3eaac8840b3db439a6"
+source_tree_root_sha256 = "f3bd2cf1c47adbed15ec714db5f0c9fa487481a95954302a06ec11c68e2dd11b"
+immutability_seal_root_sha256 = "8740dfed1df741be642eff30278e79c06b303d962a9e67a10a2168049b31d463"
+release_capsule_sha256 = "2e2ef7a7de3f073c6821c6a583e4c85da00199066e2e1b55b9e35da305193bf8"
 unlifted_ui_files = 0
 unverified_frame_assets = 0
 user_required_external_accounts = 0
@@ -266,7 +266,7 @@ sha256 = "18f1198f942aa2fc01f352fe9c101ec78fb4e20a05288b4017683abb54daabeb"
 [[lifted_module]]
 path = "crates/verdant-core/src/operator_services.rs"
 category = "rust"
-sha256 = "fba919612385120fccee0b5e061543fc7d3c1f5ebbde6ba21ae6b6f2f5aea471"
+sha256 = "3c390c51766f09d921bd37e94b95968d5fe1952a8f3074cb9ef4df71bad8c840"
 
 [[lifted_module]]
 path = "crates/verdant-core/src/operator_synth.rs"
@@ -601,7 +601,7 @@ sha256 = "76759434100cf3428329f11051fc4800f78bc24c7061e5ff09d98fecf37fcc13"
 [[lifted_module]]
 path = "crates/conformance/tests/engine/kernel_prism.rs"
 category = "verification-test"
-sha256 = "380362686c42f25119e165c01a4c84fbaf167b29ccf96d888925b7e47818fc45"
+sha256 = "14caf74131997b5f7f1a4884d13c7befdb812a060239a86d4f1aaf827424c3ef"
 
 [[lifted_module]]
 path = "crates/conformance/tests/engine/main.rs"
@@ -1076,7 +1076,7 @@ sha256 = "9d26ca3eaa7ccad7aaea3e2bc023f66d8dfeda7f8baa0690f64d52bd7068bcb9"
 [[lifted_module]]
 path = "features/suites/engine.feature"
 category = "feature-suite"
-sha256 = "3a15a2f853b14f1b0b69d22168f6b026f879f1402c480cb9a22d26d31b3f9fed"
+sha256 = "d676f155859886ed9659db40f943ff78e9cfbf750c02889236216981884bcfbb"
 
 [[lifted_module]]
 path = "features/suites/fidelity.feature"
@@ -1156,7 +1156,7 @@ sha256 = "7d4e3c36e438491a505a85d5044e36074c67ce7948ea9cbf0d4480ec37d91df8"
 [[lifted_module]]
 path = "model/authorities.toml"
 category = "model-governance"
-sha256 = "d19dc05f5305a07c00f3fc1aa4362097deb54967a314ecf283ed3934b13c0e9e"
+sha256 = "0275be5f3c20b9607cbf59b6cb68b4ba5563039434963bdf23fd768efea7a2a9"
 
 [[lifted_module]]
 path = "model/charter.md"
@@ -1166,7 +1166,7 @@ sha256 = "ffb9e3d60915570e6f34cdee81e0dd6a2ff965c70c39ea0ef11d41d479c462bb"
 [[lifted_module]]
 path = "model/ids.toml"
 category = "model-governance"
-sha256 = "bf076ee6b2ca92c637d9cfe65e023aed0a9ebc84868d811737b4484ac821755a"
+sha256 = "c0bdee18602104a3a16763e4b9415bbf33a4065a9e52060344f567378f8ad921"
 
 [[lifted_module]]
 path = "model/ledger.toml"

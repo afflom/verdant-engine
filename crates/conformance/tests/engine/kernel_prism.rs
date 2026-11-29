@@ -33,7 +33,7 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
     );
 
     let verified = ch.verify_release_dir(&rel).expect("verify release");
-    assert!(verified.contains("services=6"), "{verified}");
+    assert!(verified.contains("services=7"), "{verified}");
 
     let o = Command::new("node")
         .current_dir(&root)
@@ -43,7 +43,8 @@ fn kernel_capsule_holds_only_the_kernel_and_pins_each_service_prism_ve_84() {
         .expect("run check-service-prisms.mjs");
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert!(
-        o.status.success() && stdout.contains("services=catalogs,demo,docs,forge,starter,studio"),
+        o.status.success()
+            && stdout.contains("services=catalogs,demo,docs,forge,import,starter,studio"),
         "frame could not rebuild the service Prisms: stdout={stdout} stderr={}",
         String::from_utf8_lossy(&o.stderr)
     );
@@ -75,10 +76,16 @@ fn the_kernel_a_local_pack_measures_is_the_one_pages_serves_under_its_ceiling_ve
         .expect("pack release (run `node scripts/build-site.mjs` for app.holo and starter/)");
     let holo = std::fs::read(rel.join(format!("verdant-v{}.holo", pin.release_version))).unwrap();
     let kernel = VerdantReleaseCapsule::verify_and_unpack(&holo).expect("kernel capsule");
-    assert!(kernel.payloads.contains_key("app.holo"), "kernel lacks app.holo");
+    assert!(
+        kernel.payloads.contains_key("app.holo"),
+        "kernel lacks app.holo"
+    );
     for shell in ["index.html", "manifest.webmanifest", "icons/", "starter/"] {
         assert!(
-            !kernel.payloads.keys().any(|p| p == shell || p.starts_with(shell)),
+            !kernel
+                .payloads
+                .keys()
+                .any(|p| p == shell || p.starts_with(shell)),
             "kernel holds the Pages shell file {shell}"
         );
     }
@@ -92,7 +99,11 @@ fn the_kernel_a_local_pack_measures_is_the_one_pages_serves_under_its_ceiling_ve
         .find_map(|l| l.trim().strip_prefix("max_release_capsule_bytes = "))
         .and_then(|v| v.trim().parse().ok())
         .expect("max_release_capsule_bytes");
-    assert!(holo.len() <= max, "kernel {} B over its {max} B ceiling", holo.len());
+    assert!(
+        holo.len() <= max,
+        "kernel {} B over its {max} B ceiling",
+        holo.len()
+    );
     assert_eq!(pin.capsule_byte_len, holo.len());
     assert_eq!(kernel_ceiling_refusal(&root, holo.len()), None);
     assert_eq!(
@@ -104,17 +115,29 @@ fn the_kernel_a_local_pack_measures_is_the_one_pages_serves_under_its_ceiling_ve
     );
 
     let mut site: std::collections::BTreeMap<String, Vec<u8>> = kernel.payloads.clone();
-    site.insert("starter/index.html".to_string(), b"<!doctype html>".to_vec());
+    site.insert(
+        "starter/index.html".to_string(),
+        b"<!doctype html>".to_vec(),
+    );
     for part in SERVICE_PRISM_PARTS {
-        site.entry(format!("{part}/index.html")).or_insert_with(|| b"<!doctype html>".to_vec());
+        site.entry(format!("{part}/index.html"))
+            .or_insert_with(|| b"<!doctype html>".to_vec());
     }
     assert!(missing_kernel_inputs(&site).is_empty());
     let mut no_holo = site.clone();
     no_holo.remove("app.holo");
-    assert_eq!(missing_kernel_inputs(&no_holo), vec!["app.holo".to_string()]);
-    let no_starter: std::collections::BTreeMap<String, Vec<u8>> =
-        site.into_iter().filter(|(p, _)| !p.starts_with("starter/")).collect();
-    assert_eq!(missing_kernel_inputs(&no_starter), vec!["starter/".to_string()]);
+    assert_eq!(
+        missing_kernel_inputs(&no_holo),
+        vec!["app.holo".to_string()]
+    );
+    let no_starter: std::collections::BTreeMap<String, Vec<u8>> = site
+        .into_iter()
+        .filter(|(p, _)| !p.starts_with("starter/"))
+        .collect();
+    assert_eq!(
+        missing_kernel_inputs(&no_starter),
+        vec!["starter/".to_string()]
+    );
 
     let _ = std::fs::remove_dir_all(&rel);
 }
@@ -215,4 +238,54 @@ fn keyless_kernel_admission_answers_as_studio_kernel_ve_85() {
         ),
         "refused: the genesis kernel kappa:k1 was verified by kappa:x9, not by its own Observer"
     );
+}
+
+/// `VE-93`: the import page is a slice of Verdant Studio's history served as its own Prism.
+#[test]
+fn the_import_page_is_a_slice_of_a_hosted_history_served_as_its_own_prism_ve_93() {
+    use verdant_core::vcs_git::{git_object_id, GitObjectKind};
+    let root = super::repo_root();
+    let dir = root.join("site/import");
+    let slice: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("source.json")).unwrap()).unwrap();
+    assert_eq!(slice["spec"], "verdant/service-slice/1");
+    assert_eq!(slice["from"], "stitch://verdant/studio");
+    assert_eq!(slice["capsuleKappa"].as_str().map(str::len), Some(64));
+    assert_eq!(slice["commit"].as_str().map(str::len), Some(40));
+    let mut named = std::collections::BTreeSet::new();
+    for f in slice["files"].as_array().expect("files") {
+        let path = f["path"].as_str().unwrap();
+        let bytes = std::fs::read(dir.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let blob = git_object_id(GitObjectKind::Blob, &bytes);
+        assert_eq!(
+            f["blob"].as_str(),
+            Some(blob.as_str()),
+            "{path} is not the blob its slice names"
+        );
+        named.insert(path.to_string());
+    }
+    let mut held = std::collections::BTreeSet::new();
+    let mut stack = vec![dir.clone()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                let rel = p
+                    .strip_prefix(&dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if rel != "source.json" {
+                    held.insert(rel);
+                }
+            }
+        }
+    }
+    assert_eq!(
+        held, named,
+        "site/import holds a file its slice does not name"
+    );
+    assert!(SERVICE_PRISM_PARTS.contains(&"import"));
 }

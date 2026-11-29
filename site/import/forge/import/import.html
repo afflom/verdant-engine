@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio import</title>
+<style>
+  :root { --bg: #fbfbf8; --fg: #1c1f1a; --muted: #5d6458; --line: #d9ddd3; --accent: #2f6b3a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151814; --fg: #e8ebe4; --muted: #a1a99b; --line: #30362d; --accent: #7fc28b; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+  label { display: block; margin: 12px 0 4px; color: var(--muted); }
+  input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 6px; }
+  button { margin-top: 16px; padding: 8px 16px; border: 0; border-radius: 6px; background: var(--accent); color: var(--bg); font-weight: 600; }
+  pre { white-space: pre-wrap; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Studio import</h1>
+  <p>Reads one repository's history from GitHub once, into Studio's own records. The token is held in this page's memory only for this run and is never stored or sent anywhere but api.github.com.</p>
+  <label for="repo">Repository (owner/name)</label>
+  <input id="repo" value="uor-foundation/lexlean">
+  <label for="token">Read-only GitHub token</label>
+  <input id="token" type="password" autocomplete="off">
+  <button id="run">Import</button>
+  <pre id="log"></pre>
+</main>
+<script type="module">
+import { importRepo } from './import-adapter.mjs';
+const log = (s) => { document.getElementById('log').textContent = s; };
+document.getElementById('run').onclick = async () => {
+  const [owner, repo] = document.getElementById('repo').value.trim().split('/');
+  const tokenField = document.getElementById('token');
+  const credential = tokenField.value; tokenField.value = '';
+  const seats = (await (await fetch('../seats.jsonl')).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const lines = [], requests = [], counts = {};
+  try {
+    for await (const { rec, request } of importRepo({ owner, repo, credential, seats })) {
+      lines.push(JSON.stringify(rec)); requests.push(request);
+      counts[rec.kind] = (counts[rec.kind] || 0) + 1;
+      if (lines.length % 25 === 0) log(JSON.stringify(counts));
+    }
+  } catch (e) { log('stopped: ' + e.message + '\n' + JSON.stringify(counts)); return; }
+  const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('studio-import', { create: true })).getDirectoryHandle(repo.toLowerCase(), { create: true });
+  for (const [name, text] of [['records.jsonl', lines.join('\n') + '\n'], ['requests.tsv', requests.join('\n') + '\n']]) {
+    const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close();
+  }
+  log('done: ' + JSON.stringify(counts) + '\nSaved in this origin\'s storage under studio-import/' + repo.toLowerCase() + '/');
+};
+</script>
+</body>
+</html>

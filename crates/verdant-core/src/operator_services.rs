@@ -9,9 +9,11 @@ use super::*;
 
 /// Service parts packed as their own Prisms (`<part>/` in the distilled site tree).
 /// `starter/` is the Browser 3D Starter the frame routes (`stitch://verdant/starter`); it is a
-/// service like the others, so the kernel carries its pin and not its files (`VE-91`).
+/// service like the others, so the kernel carries its pin and not its files (`VE-91`). `import/` is
+/// the repository import page, a slice of Verdant Studio's forge served as its own small Prism so a
+/// browser fetches only that page and its adapter (`site/import/source.json`, `VE-93`).
 pub const SERVICE_PRISM_PARTS: &[&str] =
-    &["studio", "catalogs", "demo", "docs", "forge", "starter"];
+    &["studio", "catalogs", "demo", "docs", "forge", "starter", "import"];
 
 /// Kernel-capsule path of the service pins, keyed by part.
 pub const SERVICE_PINS_PATH: &str = "generated/service-pins.json";
